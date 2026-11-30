@@ -179,6 +179,13 @@
       const beam = rod(CN, bm, [CX - DW / 2, 3.2, z], [CX + DW / 2, 3.2, z], 0.18);
       beams[k] = { beam, bm, ledM, cut: false };
     }
+    // ESP32-CAM trên cửa chuồng (đếm gà bằng camera + Pi 5): cột, tay đỡ, thân camera nhìn xuống lối đi
+    const camM = mat(0x1d2730, { roughness: 0.5 });
+    rod(CN, mat(0x7c8790, { metalness: 0.5 }), [CX + DW / 2 + 2.5, 0, runZ0 + 4.5], [CX + DW / 2 + 2.5, 15, runZ0 + 4.5], 0.4);
+    rod(CN, mat(0x7c8790, { metalness: 0.5 }), [CX + DW / 2 + 2.5, 15, runZ0 + 4.5], [CX, 15, runZ0 + 4.5], 0.3);
+    box(CN, camM, 3.2, 1.6, 3.2, CX, 14, runZ0 + 4.5);
+    const lens = cyl(CN, mat(0x0a0f14, { metalness: 0.6, roughness: 0.2 }), 0.7, 0.6, CX, 13, runZ0 + 4.5, false);
+    sph(CN, new T.MeshBasicMaterial({ color: 0x3ccf8e }), 0.25, 0.25, 0.25, CX + 1.2, 14.9, runZ0 + 4.5);
     // hàng rào sân
     const YX0 = -12, YX1 = 38, YZ0 = front, YZ1 = 17;
     const fenceM = mat(0xe9dcc4, { roughness: 0.8 });

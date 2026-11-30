@@ -1,5 +1,24 @@
-# Firmware KD-GW · profile NNTM
+# Firmware NNTM
 
+| Thư mục | Chạy trên | Dùng cho |
+|---|---|---|
+| `nntm_bangtruyen/` | **mạch băng truyền v1** (xỏ lỗ) | **bộ học sinh** — đấu nối, cấu hình: `docs/NNTM_mach_bang_truyen.md` |
+| `nntm_cam/` | ESP32-CAM (AI-Thinker) | camera cửa chuồng, Pi 5 đếm gà (`dashboard/vision`) |
+| `kdgw_nntm/` | mạch KD-GW v1.2 | bản trưng bày đầy đủ (mô tả bên dưới) |
+
+File nạp sẵn ở `build/` của từng thư mục, nạp ở địa chỉ `0x0`:
+`nntm_bangtruyen-1.0.0-merged.bin`, `nntm_cam-1.0.0-merged.bin`, `kdgw_nntm-1.2.0-merged.bin`.
+Tất cả biên dịch sạch với Arduino-ESP32 3.0.7, chưa chạy trên mạch thật.
+
+**Wi-Fi không gán sẵn trong firmware nào:** cấu hình bằng điện thoại qua Wi-Fi `NNTM-GW-xxxx` / `NNTM-CAM-xxxx` / `KD-GW-xxxx` (mật khẩu `kimdong1`).
+Đổi chỗ đặt mô hình, không vào được Wi-Fi cũ khoảng 1 phút thì thiết bị tự phát lại Wi-Fi cấu hình; luật tự động vẫn chạy trong lúc đó.
+Arduino IDE: gateway chọn *ESP32 Dev Module* + **Partition Scheme: Minimal SPIFFS**; camera chọn *AI Thinker ESP32-CAM*.
+
+Đếm gà bằng camera: Pi 5 gửi lệnh `{"cmd":"ga","dir":"vao"|"ra"}` xuống gateway (cả 2 bản firmware gateway đều nhận lệnh này).
+
+---
+
+## Bản KD-GW (`kdgw_nntm/`)
 `kdgw_nntm/` — firmware cho mạch **KD-GW-HW-v1.2** chạy mô hình Nông nghiệp thông minh, **bản cảm biến giá rẻ cho học sinh** (từ 1.1.0). Đã biên dịch sạch (Arduino-ESP32 3.0.7, không cảnh báo ở mã dự án), chưa chạy trên mạch thật.
 
 | | |
@@ -11,8 +30,8 @@
 
 ## Nạp firmware
 
-**Nhanh nhất – file có sẵn:** `kdgw_nntm/build/kdgw_nntm-1.1.0-merged.bin` nạp ở địa chỉ `0x0`
-(trình nạp web ESP như https://espressif.github.io/esptool-js/, hoặc `esptool.py --chip esp32 write_flash 0x0 kdgw_nntm-1.1.0-merged.bin`).
+**Nhanh nhất – file có sẵn:** `kdgw_nntm/build/kdgw_nntm-1.2.0-merged.bin` nạp ở địa chỉ `0x0`
+(trình nạp web ESP như https://espressif.github.io/esptool-js/, hoặc `esptool.py --chip esp32 write_flash 0x0 kdgw_nntm-1.2.0-merged.bin`).
 
 **Arduino IDE:** Board *ESP32 Dev Module*, **Partition Scheme: Minimal SPIFFS (1.9MB APP with OTA)** (bản mặc định 1.2 MB không đủ chỗ).
 Thư viện: ArduinoJson 7, Adafruit MCP23017 (+ BusIO), DHT sensor library (Adafruit, + Adafruit Unified Sensor), ESP32Servo, WiFiManager (tzapu).
@@ -52,7 +71,7 @@ Chỉnh khi lắp (Serial):
 ## Kiểm thử trên mô hình
 
 1. `info` ở Serial: có IP, `mqtt OK`, `time=1`, ánh sáng/nhiệt/mực nước ra số hợp lý.
-2. Dashboard chuyển từ DEMO sang **LIVE**, thẻ Gateway hiện `nntm-xxxxxxxxxxxx`, firmware `nntm-1.1.0`.
+2. Dashboard chuyển từ DEMO sang **LIVE**, thẻ Gateway hiện `nntm-xxxxxxxxxxxx`, firmware `nntm-1.2.0`.
 3. Từng khu: bật/tắt trên dashboard → relay kêu đúng kênh; kéo LED/quạt → độ sáng/tốc độ đổi.
 4. Rút tấm mực nước bể tưới khỏi nước → dưới 20 % → dashboard "CẠN", bơm không bật được, đèn xoay sáng.
 5. Cho vật đi qua cửa chuồng A→B → số gà +1, có thông báo và gà 3D đi vào; B→A → −1; đưa vào rồi rút ra → không đổi.

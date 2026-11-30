@@ -147,6 +147,7 @@
         if (Number.isInteger(c.tong) && c.tong >= 1 && c.tong <= 500) cfg.ga_tong = c.tong;
       }
       else if (c.cmd === 'cfg') { Object.assign(cfg, c.cfg || {}); }
+      else if (c.cmd === 'ga') { if (c.dir !== 'vao' && c.dir !== 'ra') return { ok: false, err: 'dir' }; passDoor(c.dir === 'vao'); }
       else if (c.cmd === 'time' || c.cmd === 'cal_do') { /* gateway thật: đặt giờ / lưu điểm hiệu chuẩn DO */ }
       else if (c.cmd === 'tat_tong') { Object.assign(st.auto, { tt: false, cn: false, ts: false }); manualBom = false; Object.assign(st, { bom: false, led: 0, quat: 0, hut: false, suc: false, coi: false }); }
       else if (c.dev) {

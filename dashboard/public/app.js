@@ -73,7 +73,7 @@
   $('#p-cn').innerHTML = `
     <div class="zh" style="--c:${Z.cn.c}"><h2>Chăn nuôi</h2><span class="sp"></span>${autoSw('cn')}</div>
     <div class="mets">
-      <div class="met wide"><div class="l">Gà trong chuồng (đếm bằng 2 tia IR, không camera)</div><div class="v" style="font-size:30px" data-b="ga"></div>
+      <div class="met wide"><div class="l">Gà trong chuồng</div><div class="v" style="font-size:30px" data-b="ga"></div>
         <div class="s" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap" data-b="ga_s"></div></div>
       <div class="met"><div class="l">Nhiệt độ chuồng</div><div class="v" data-b="t_cn"></div></div>
       <div class="met"><div class="l">Độ ẩm chuồng</div><div class="v" data-b="h_cn"></div></div>
@@ -84,6 +84,7 @@
       <div class="row"><div class="nm">Máng ăn tự động<small data-b="an_s">Servo MG90S</small></div><button class="btn pri" data-cmd="cho_an" style="--c:${Z.cn.c}">Cho ăn ngay</button></div>
       <div class="row"><div class="nm">Số gà<small>Khi đếm lệch: nhập lại số gà thực tế</small></div><button class="btn" data-cmd="dat_ga">Đặt lại số gà</button></div>
     </div>
+    <div class="card" id="camCard"><h3>Camera cửa chuồng <span data-b="cam_s"></span></h3><div id="camBox" class="empty">Camera đếm gà chỉ có khi chạy trên Pi 5 cùng ESP32-CAM.</div></div>
     <div class="card"><h3>Lịch tự động <button class="btn" data-open-cfg style="padding:2px 8px;font-size:11.5px">Sửa</button></h3><div class="sched" data-b="sch_cn"></div></div>`;
   $('#p-ts').innerHTML = `
     <div class="zh" style="--c:${Z.ts.c}"><h2>Thủy sản</h2><span class="sp"></span>${autoSw('ts')}</div>
@@ -103,7 +104,7 @@
     </div>
     <div class="zh" style="--c:${Z.dk.c};margin-top:16px"><h2>Trạm điều khiển</h2></div>
     <div class="card" style="--c:${Z.dk.c}">
-      <div class="row"><div class="nm">Đèn xoay cảnh báo<small>RLY7 · tự bật khi có sự cố</small></div><span class="val" data-b="den_bao"></span></div>
+      <div class="row"><div class="nm">Đèn xoay cảnh báo<small data-b="den_s">RLY7 · tự bật khi có sự cố</small></div><span class="val" data-b="den_bao"></span></div>
       <div class="row"><div class="nm">Còi hú<small>RLY8 · chỉ bật tay khi khẩn cấp</small></div><span class="val" data-b="coi"></span>${sw('data-dev="coi"', Z.dk.c)}</div>
       <div class="row"><div class="nm">Tắt toàn bộ tải<small>Giống nút TẮT/BẬT TỔNG trên bàn điều khiển</small></div><button class="btn danger" data-cmd="tat_tong">TẮT TỔNG</button></div>
     </div>
@@ -138,7 +139,7 @@
     bom: () => onoff(st().bom), bom_s: () => st().khoa_bom ? '<span class="warn">RLY1 · KHOÁ – bể cạn</span>' : 'RLY1 · nguồn 7V qua LM2596',
     led: () => `${st().led ?? 0}%`,
     ga: () => `${te().ga_trong ?? '–'}<small>/ ${cf().ga_tong ?? '–'} con</small>`,
-    ga_s: () => `<span>Hôm nay: vào <b class="ok">${D.today.vao ?? te().ga_vao ?? 0}</b> · ra <b style="color:var(--cn)">${D.today.ra ?? te().ga_ra ?? 0}</b></span><span class="beam ${te().ir_a ? 'cut' : ''}"><i></i>A ngoài</span><span class="beam ${te().ir_b ? 'cut' : ''}"><i></i>B trong</span>`,
+    ga_s: () => `<span>Hôm nay: vào <b class="ok">${D.today.vao ?? te().ga_vao ?? 0}</b> · ra <b style="color:var(--cn)">${D.today.ra ?? te().ga_ra ?? 0}</b></span>${camMode() ? '<span>đếm bằng camera (2 vạch ảo A ngoài · B trong)</span>' : `<span class="beam ${te().ir_a ? 'cut' : ''}"><i></i>A ngoài</span><span class="beam ${te().ir_b ? 'cut' : ''}"><i></i>B trong</span>`}`,
     t_cn: () => `<span class="${te().t_cn >= 35 ? 'crit' : te().t_cn >= (cf().hut_t || 32) ? 'warn' : ''}">${num(te().t_cn)}</span><small>°C</small>`,
     h_cn: () => `${num(te().h_cn, 0)}<small>%</small>`,
     quat: () => `${st().quat ?? 0}%`, hut: () => onoff(st().hut),
@@ -152,13 +153,19 @@
     bat_v: () => `${num(te().bat_v, 2)}<small>V</small>`,
     bat_s: () => 'Số mô phỏng',
     bat_a: () => { const a = te().bat_a; return typeof a === 'number' ? (a >= 0 ? `<span class="ok">Đang sạc ${num(a, 2)} A</span>` : `Đang xả ${num(-a, 2)} A`) : ''; },
-    den_bao: () => st().den_bao ? '<span class="crit">ĐANG XOAY</span>' : onoff(false), coi: () => onoff(st().coi),
+    den_bao: () => noHw('den_bao') ? (st().den_bao ? '<span class="crit">CÓ SỰ CỐ</span>' : 'bình thường') : st().den_bao ? '<span class="crit">ĐANG XOAY</span>' : onoff(false),
+    coi: () => noHw('coi') ? '<span style="color:var(--dim)">không lắp</span>' : onoff(st().coi),
+    den_s: () => noHw('den_bao') ? 'Mạch băng truyền: không lắp đèn, chỉ báo trên dashboard' : 'RLY7 · tự bật khi có sự cố',
+    cam_s: () => camInfo ? (camInfo.cam ? `<span class="ok">${camInfo.fps} hình/s</span>` : '<span class="warn">mất hình</span>') : '',
     net: () => `Gateway → ${D.live ? 'Pi 5 / server' : 'mô phỏng'} · ${D.gw.online ? '<span class="ok">trực tuyến</span>' : '<span class="crit">mất kết nối</span>'}<br>Cập nhật cảm biến mỗi 5 giây · luật tự động chạy ngay trên gateway (kể cả khi mất mạng)`,
     sch_tt: () => `<div>Tưới: <b>${(cf().tuoi_gio || []).join(' · ')}</b> mỗi lần <b>${cf().tuoi_giay}s</b> · khoá khi bể &lt; ${cf().muc_thap}%</div><div>LED: <b>${cf().led_tu}–${cf().led_den}</b> khi ánh sáng &lt; <b>${cf().as_muc}%</b> (tối thiểu ${cf().led_min}%)</div>`,
     sch_cn: () => `<div>Quạt: <b>${cf().quat_t0}→${cf().quat_t1} °C</b> = 40→100%</div><div>Hút khí: ≥ <b>${cf().hut_t} °C</b> hoặc <b>${cf().hut_phut} phút</b> đầu mỗi giờ</div><div>Cho ăn: <b>${(cf().an_gio || []).join(' · ')}</b> (mở ${cf().an_giay}s)</div><div>Kiểm đàn: <b>${cf().ga_kiem}</b> phải đủ <b>${cf().ga_tong}</b> con</div>`,
     sch_ts: () => `<div>Sục khí: oxy &lt; <b>${cf().do_bat}</b> bật, &gt; <b>${cf().do_tat} mg/L</b> tắt</div><div>Chạy nền: <b>${cf().suc_phut} phút</b> đầu mỗi giờ</div>`
   };
   for (const k of KPI) B['k_' + k] = () => { const m = METRICS[k], v = te()[k]; return k === 'ga_trong' ? `${v ?? '–'}<small>/${cf().ga_tong ?? '–'}</small>` : `${num(v, m.d === 2 ? 2 : m.d)}<small>${m.u}</small>`; };
+  const noHw = k => D.gw && D.gw.info && D.gw.info.co && D.gw.info.co[k] === false;
+  const camMode = () => !!(D.gw && D.gw.info && D.gw.info.co && D.gw.info.co.dem_ga === 'camera');
+  let camInfo = null;
   const up = s => { if (typeof s !== 'number') return '–'; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} giờ ${m} phút` : `${m} phút`; };
 
   let dragging = null;
@@ -344,6 +351,14 @@
     sock.on('today', t => { D.today = t; schedule(); });
     sock.on('evt', onEvt);
     sock.on('disconnect', () => { D.gw = Object.assign({}, D.gw, { online: false }); schedule(); });
+    const camPoll = async () => {
+      try {
+        const r = await fetch('/api/cam', { cache: 'no-store' }); camInfo = r.ok ? await r.json() : null;
+        if (camInfo && !$('#camBox img')) $('#camBox').outerHTML = '<img id="camBox" src="/cam/stream" alt="Camera cửa chuồng" style="width:100%;border-radius:6px;display:block">';
+      } catch { camInfo = null; }
+      schedule();
+    };
+    camPoll(); setInterval(camPoll, 10000);
     send = (c, p) => new Promise(res => { if (!sock.connected) return res({ ok: false, err: 'Mất kết nối server' }); const to = setTimeout(() => res({ ok: false, err: 'Hết thời gian chờ' }), 8000); sock.emit('cmd', { c, pin: p }, r => { clearTimeout(to); res(r || { ok: false }); }); });
   }
 

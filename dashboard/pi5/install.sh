@@ -51,7 +51,7 @@ DESK_HOME=""; if [ -n "$DESK_USER" ]; then DESK_HOME="$(getent passwd "$DESK_USE
 say "Cài vào $APP"
 systemctl stop nntm-dashboard 2>/dev/null || true
 mkdir -p "$APP"
-for d in node node_modules public tools pi5; do rm -rf "${APP:?}/$d"; cp -a "$SRC/$d" "$APP/"; done
+for d in node node_modules public tools pi5 vision; do rm -rf "${APP:?}/$d"; cp -a "$SRC/$d" "$APP/"; done
 cp -a "$SRC"/server.js "$SRC"/broker.js "$SRC"/package.json "$SRC"/VERSION "$APP/"
 id "$SVC_USER" >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin "$SVC_USER"
 mkdir -p "$APP/data"
@@ -131,6 +131,39 @@ Nice=-5
 WantedBy=multi-user.target
 UNIT
 install -m 755 "$APP/pi5/nntm-dashboard" /usr/local/bin/nntm-dashboard
+
+say "Dịch vụ camera đếm gà (ESP32-CAM → Pi 5, OpenCV)"
+if ! python3 -c 'import cv2, paho.mqtt.client, numpy' 2>/dev/null; then
+  echo "  Cài python3-opencv, python3-paho-mqtt (cần Internet)…"
+  apt-get install -y -q python3-opencv python3-paho-mqtt python3-numpy >/dev/null 2>&1 || true
+fi
+if python3 -c 'import cv2, paho.mqtt.client, numpy' 2>/dev/null; then
+  cat > /etc/systemd/system/nntm-vision.service <<UNIT
+[Unit]
+Description=NNTM – dem ga bang camera (ESP32-CAM)
+After=network.target nntm-dashboard.service
+
+[Service]
+Type=simple
+User=$SVC_USER
+WorkingDirectory=$APP/vision
+EnvironmentFile=$APP/.env
+ExecStart=/usr/bin/python3 $APP/vision/ga_counter.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+ReadWritePaths=$APP/data
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload; systemctl enable --now nntm-vision >/dev/null 2>&1 || true
+  echo "  Đã bật. Sửa địa chỉ camera / vạch đếm: $APP/data/vision.json rồi: sudo systemctl restart nntm-vision"
+else
+  echo "  ! Chưa cài được OpenCV (Pi chưa có Internet). Nối mạng rồi chạy lại file .run để bật đếm gà bằng camera."
+fi
 systemctl daemon-reload
 systemctl enable --now nntm-dashboard >/dev/null
 

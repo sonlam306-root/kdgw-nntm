@@ -10,7 +10,7 @@ PKG="$WORK/nntm-dashboard"; mkdir -p "$PKG" "$ROOT/dist"
 
 echo "▶ mã nguồn $VER"
 cp -a "$ROOT"/server.js "$ROOT"/broker.js "$ROOT"/package.json "$ROOT"/package-lock.json "$PKG/"
-cp -a "$ROOT/public" "$ROOT/pi5" "$PKG/"; mkdir -p "$PKG/tools"; cp -a "$ROOT"/tools/fake-gateway.js "$PKG/tools/"
+cp -a "$ROOT/public" "$ROOT/pi5" "$ROOT/vision" "$PKG/"; mkdir -p "$PKG/tools"; cp -a "$ROOT"/tools/fake-gateway.js "$PKG/tools/"
 rm -f "$PKG/pi5/build.sh"; echo "$VER" > "$PKG/VERSION"
 
 echo "▶ thư viện (express, socket.io, mqtt, aedes, three) – JavaScript thuần, chạy được trên arm64"

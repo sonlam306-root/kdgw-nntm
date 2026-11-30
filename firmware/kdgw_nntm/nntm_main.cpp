@@ -379,6 +379,16 @@ void handleCmd(const char *raw) {
     saveModes();
   } else if (!strcmp(cmd, "cho_an")) feedUntil = ms() + cfg.an_giay * 1000UL;
   else if (!strcmp(cmd, "tat_tong")) tatTong();
+  else if (!strcmp(cmd, "ga")) {                   // đếm gà bằng camera (Pi 5) thay cho 2 tia IR
+    const char *dir = d["dir"] | ""; bool vao = !strcmp(dir, "vao");
+    if (!vao && strcmp(dir, "ra")) err = "dir";
+    else {
+      char b[64]; snprintf(b, sizeof b, "{\"type\":\"ir\",\"dir\":\"%s\"}", vao ? "vao" : "ra"); publishEvt(b);
+      if (vao) { gaTrong = min(gaTrong + 1, (int)GA_MAX); gaVao++; } else { gaTrong = max(gaTrong - 1, 0); gaRa++; }
+      snprintf(b, sizeof b, "{\"type\":\"ga\",\"dir\":\"%s\",\"trong\":%d}", vao ? "vao" : "ra", gaTrong); publishEvt(b);
+      gaDirty = true; gaDirtyAt = ms(); teleNow = true;
+    }
+  }
   else if (!strcmp(cmd, "dat_ga")) {
     if (d["trong"].is<int>()) gaTrong = constrain(d["trong"].as<int>(), 0, GA_MAX);
     if (d["tong"].is<int>()) { cfg.ga_tong = constrain(d["tong"].as<int>(), 1, GA_MAX); saveCfg(); }
@@ -513,6 +523,10 @@ void loop() {
   if (!netAt) netAt = now ? now : 1;
   if (!ethUp && !wifiUp && !wifiTried && now - netAt > 10000 && !portalOn) { wifiTried = true; WiFi.begin(); Serial.println("[WIFI] khong co LAN -> thu Wi-Fi da luu"); }
   if ((ethUp || wifiUp) && !mqStarted) startMqtt();
+  // không LAN, mất Wi-Fi quá 60 s (đổi chỗ đặt) → tự mở Wi-Fi cấu hình cho điện thoại, vẫn thử nối lại
+  static uint32_t lostAt = 0;
+  if (ethUp || wifiUp) lostAt = 0; else if (!lostAt) lostAt = now ? now : 1;
+  else if (wifiTried && !portalOn && now - lostAt > 70000) { Serial.println("[WIFI] mat mang -> mo Wi-Fi cau hinh"); openPortal(); }
   // lệnh từ MQTT (xử lý trong loop → không tranh I2C với task MQTT)
   CmdMsg m; while (xQueueReceive(cmdQ, &m, 0) == pdTRUE) handleCmd(m.buf);
   if (now - tSens >= SENSOR_MS) { tSens = now; readSensors(); }

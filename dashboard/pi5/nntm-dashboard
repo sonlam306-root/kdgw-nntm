@@ -12,7 +12,10 @@ health() { "$NODE" -e "fetch('http://127.0.0.1:$(env_get PORT)/api/health').then
 cmd="${1:-help}"; shift || true
 case "$cmd" in
   status) systemctl --no-pager -n 0 status nntm-dashboard | sed -n 1,4p; echo "health: $(health)" ;;
-  logs) journalctl -u nntm-dashboard -f -n 100 ;;
+  logs) journalctl -u nntm-dashboard -u nntm-vision -f -n 100 ;;
+  cam)
+    "$NODE" -e "fetch('http://127.0.0.1:8091/status').then(r=>r.json()).then(j=>console.log(JSON.stringify(j))).catch(()=>console.log('dich vu camera chua chay'))"
+    echo "Cau hinh: $APP/data/vision.json  (url camera, huong_vao, vach_a, vach_b, vung)  ->  sudo systemctl restart nntm-vision" ;;
   restart) need_root restart; systemctl restart nntm-dashboard; sleep 2; health ;;
   info)
     [ -r "$APP/.env" ] || { echo "Cần sudo:  sudo nntm-dashboard info"; exit 1; }
@@ -63,14 +66,16 @@ case "$cmd" in
     esac ;;
   uninstall)
     need_root uninstall
-    systemctl disable --now nntm-dashboard 2>/dev/null
+    systemctl disable --now nntm-dashboard nntm-vision 2>/dev/null
+    rm -f /etc/systemd/system/nntm-vision.service
     rm -f /etc/systemd/system/nntm-dashboard.service /usr/local/bin/nntm-dashboard /home/*/.config/autostart/nntm-kiosk.desktop
     nmcli connection delete NNTM-AP 2>/dev/null; systemctl daemon-reload
     echo "Đã gỡ dịch vụ. Dữ liệu vẫn ở $APP/data (xoá hẳn: sudo rm -rf $APP)" ;;
   *)
     cat <<HELP
 nntm-dashboard status                 trạng thái server + MQTT + gateway
-nntm-dashboard logs                   xem log trực tiếp
+nntm-dashboard logs                   xem log trực tiếp (server + camera)
+nntm-dashboard cam                    trạng thái camera đếm gà
 sudo nntm-dashboard info              địa chỉ dashboard, PIN, thông số MQTT cho gateway, Wi-Fi phát
 sudo nntm-dashboard restart
 sudo nntm-dashboard pin 1234          đổi PIN điều khiển

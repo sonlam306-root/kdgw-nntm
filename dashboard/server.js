@@ -194,6 +194,17 @@ app.use('/vendor/three', express.static(path.join(threeDir, 'build'), { maxAge: 
 app.use('/vendor/three-controls', express.static(path.join(threeDir, 'examples', 'js', 'controls'), { maxAge: '30d' }));
 app.get('/config.js', (req, res) => res.type('js').send(`window.NNTM_CFG=${JSON.stringify({ brand: BRAND, pin: !!PIN, live: true })};`));
 app.get('/api/health', (req, res) => res.json({ ok: true, mqtt: DEMO ? 'demo' : !!client?.connected, gateway: gwPub(), alerts: active.size }));
+// ---- camera đếm gà (dashboard/vision/ga_counter.py trên Pi 5): chuyển tiếp hình có vạch kẻ và trạng thái
+const VISION = env.VISION_URL || 'http://127.0.0.1:8091';
+function proxyVision(path, res, timeout) {
+  const r = http.get(VISION + path, up => { res.status(up.statusCode || 502); for (const h of ['content-type', 'content-length']) if (up.headers[h]) res.setHeader(h, up.headers[h]); res.setHeader('cache-control', 'no-store'); up.pipe(res); });
+  r.on('error', () => { if (!res.headersSent) res.status(503).json({ ok: false, err: 'Chưa chạy dịch vụ camera đếm gà' }); });
+  if (timeout) r.setTimeout(timeout, () => r.destroy());
+  res.on('close', () => r.destroy());
+}
+app.get('/api/cam', (req, res) => proxyVision('/status', res, 3000));
+app.get('/cam/jpg', (req, res) => proxyVision('/jpg', res, 5000));
+app.get('/cam/stream', (req, res) => proxyVision('/stream', res, 0));
 app.get('/api/history.csv', (req, res) => {
   res.type('text/csv').attachment('nntm-lich-su.csv');
   res.send('﻿thoi_gian,' + HIST_KEYS.join(',') + '\n' + hist.min.map(r => [new Date(r.ts).toLocaleString('vi-VN'), ...HIST_KEYS.map(k => r[k])].join(',')).join('\n'));

@@ -2,7 +2,7 @@
 // Phần cứng đã đóng băng: chân dưới đây lấy đúng HARDWARE.md, KHÔNG sửa trừ khi đổi bản phần cứng.
 #pragma once
 
-#define FW_VERSION        "nntm-1.1.0"
+#define FW_VERSION        "nntm-1.2.0"
 
 // ---- định danh (phải khớp server: MQTT_PREFIX, GW_USER) ----
 #define TOPIC_PREFIX_DEF  "nntm"
