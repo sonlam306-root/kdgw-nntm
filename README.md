@@ -6,7 +6,7 @@
 - Vỏ hộp: `enclosure/stl/` (nắp khắc "Trường THCS Kim Đồng / Nông nghiệp thông minh")
 - Tài liệu: `docs/` — bảng cổng, sơ đồ đấu nối, kịch bản vận hành (`KICH_BAN_VAN_HANH.md`), mô phỏng 3D
 - Firmware: `firmware/` — giai đoạn tiếp theo (firmware lõi + profile NNTM)
-- Dashboard: `dashboard/` — giai đoạn tiếp theo (3D Digital Twin theo kiến trúc KimDong IOC, chạy Pi 5 + VPS)
+- Dashboard: `dashboard/` — giám sát + điều khiển + 3D Digital Twin (Pi 5 tại mô hình, đẩy lên VPS); bản xem thử 1 file `dashboard/dist/nntm-dashboard-demo.html`
 
 ## Lấy mã nguồn
 

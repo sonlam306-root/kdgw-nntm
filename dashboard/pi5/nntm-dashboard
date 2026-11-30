@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Lệnh quản lý NNTM Dashboard trên Pi 5.   nntm-dashboard help
+APP=/opt/nntm-dashboard
+NODE=$APP/node/bin/node
+set -u
+need_root() { [ "$(id -u)" = 0 ] || { echo "Cần sudo:  sudo nntm-dashboard $*"; exit 1; }; }
+env_get() { grep -E "^$1=" "$APP/.env" 2>/dev/null | tail -1 | cut -d= -f2-; }
+env_set() { if grep -q "^$1=" "$APP/.env"; then sed -i "s|^$1=.*|$1=$2|" "$APP/.env"; else echo "$1=$2" >> "$APP/.env"; fi; }
+ips() { hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.' | grep -v '^127\.' ; }
+health() { "$NODE" -e "fetch('http://127.0.0.1:$(env_get PORT)/api/health').then(r=>r.json()).then(j=>console.log(JSON.stringify(j))).catch(e=>{console.log('{\"ok\":false}');process.exit(1)})"; }
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  status) systemctl --no-pager -n 0 status nntm-dashboard | sed -n 1,4p; echo "health: $(health)" ;;
+  logs) journalctl -u nntm-dashboard -f -n 100 ;;
+  restart) need_root restart; systemctl restart nntm-dashboard; sleep 2; health ;;
+  info)
+    [ -r "$APP/.env" ] || { echo "Cần sudo:  sudo nntm-dashboard info"; exit 1; }
+    port=$(env_get PORT); sfx=$([ "$port" = 80 ] || echo ":$port")
+    echo "================ NNTM Dashboard – Pi 5 ($(cat $APP/VERSION 2>/dev/null)) ================"
+    echo "Dashboard trên Pi:     http://localhost$sfx/"
+    for ip in $(ips); do echo "Máy khác cùng mạng:    http://$ip$sfx/"; done
+    echo "PIN điều khiển (máy khác trong mạng): $(env_get CTRL_PIN)"
+    [ "$(env_get DEMO)" = 1 ] && echo "Đang chạy DEMO (gateway mô phỏng). Tắt: sudo nntm-dashboard demo off"
+    echo
+    echo "Cấu hình gateway KD-GW (Wi-Fi KD-GW-xxxx → trang cài đặt):"
+    echo "  MQTT server:   $(ips | head -1)   (Wi-Fi phát của Pi: 10.42.0.1)"
+    echo "  MQTT port:     $(env_get BROKER_PORT)"
+    echo "  MQTT prefix:   $(env_get MQTT_PREFIX)"
+    echo "  MQTT user:     $(env_get GW_USER)"
+    echo "  MQTT password: $(env_get GW_PASS)"
+    [ -n "$(env_get UPLINK_URL)" ] && echo "  Đẩy lên VPS:   $(env_get UPLINK_URL)"
+    if [ -r "$APP/data/hotspot.env" ]; then . "$APP/data/hotspot.env"; echo; echo "Wi-Fi phát của Pi: $HOTSPOT_SSID  /  mật khẩu: $HOTSPOT_PASS"; fi
+    echo "===========================================================================" ;;
+  pin) need_root pin; [[ "${1:-}" =~ ^[0-9]{4,8}$ ]] || { echo "Dùng: sudo nntm-dashboard pin 1234"; exit 2; }; env_set CTRL_PIN "$1"; systemctl restart nntm-dashboard; echo "Đã đổi PIN" ;;
+  demo)
+    need_root demo
+    case "${1:-}" in
+      on)  env_set DEMO 1; systemctl restart nntm-dashboard; echo "Đã bật gateway mô phỏng" ;;
+      off) env_set DEMO 0; systemctl restart nntm-dashboard; echo "Đã tắt mô phỏng – chờ gateway thật" ;;
+      *) echo "Dùng: sudo nntm-dashboard demo on|off" ;;
+    esac ;;
+  vps)
+    need_root vps
+    if [ "${1:-}" = off ]; then env_set UPLINK_URL ""; else [ -n "${1:-}" ] || { echo "Dùng: sudo nntm-dashboard vps mqtt://host:1883 USER PASS | off"; exit 2; }; env_set UPLINK_URL "$1"; env_set UPLINK_USER "${2:-}"; env_set UPLINK_PASS "${3:-}"; fi
+    systemctl restart nntm-dashboard; sleep 2; health ;;
+  backup) f="${1:-$HOME/nntm-data-$(date +%Y%m%d-%H%M).tar.gz}"; need_root backup; tar czf "$f" -C "$APP" data .env && echo "Đã sao lưu: $f" ;;
+  restore)
+    need_root restore; f="${1:-}"; [ -f "$f" ] || { echo "Dùng: sudo nntm-dashboard restore file.tar.gz"; exit 2; }
+    systemctl stop nntm-dashboard; tar xzf "$f" -C "$APP"; chown -R nntm:nntm "$APP/data" "$APP/.env"; systemctl start nntm-dashboard; health ;;
+  hotspot)
+    need_root hotspot
+    case "${1:-}" in
+      on)  nmcli connection up NNTM-AP ;;
+      off) nmcli connection down NNTM-AP; nmcli connection modify NNTM-AP connection.autoconnect no ;;
+      *) echo "Dùng: sudo nntm-dashboard hotspot on|off   (tạo mới: chạy lại file .run với --hotspot)" ;;
+    esac ;;
+  kiosk)
+    case "${1:-}" in
+      off) touch "$HOME/.config/nntm-kiosk.off"; pkill -f nntm-kiosk-profile; echo "Đã thoát kiosk (bật lại: nntm-dashboard kiosk on)" ;;
+      on)  rm -f "$HOME/.config/nntm-kiosk.off"; nohup "$APP/pi5/kiosk.sh" >/dev/null 2>&1 & echo "Đã mở kiosk" ;;
+      *) echo "Dùng: nntm-dashboard kiosk on|off   (chạy bằng tài khoản màn hình, không sudo)" ;;
+    esac ;;
+  uninstall)
+    need_root uninstall
+    systemctl disable --now nntm-dashboard 2>/dev/null
+    rm -f /etc/systemd/system/nntm-dashboard.service /usr/local/bin/nntm-dashboard /home/*/.config/autostart/nntm-kiosk.desktop
+    nmcli connection delete NNTM-AP 2>/dev/null; systemctl daemon-reload
+    echo "Đã gỡ dịch vụ. Dữ liệu vẫn ở $APP/data (xoá hẳn: sudo rm -rf $APP)" ;;
+  *)
+    cat <<HELP
+nntm-dashboard status                 trạng thái server + MQTT + gateway
+nntm-dashboard logs                   xem log trực tiếp
+sudo nntm-dashboard info              địa chỉ dashboard, PIN, thông số MQTT cho gateway, Wi-Fi phát
+sudo nntm-dashboard restart
+sudo nntm-dashboard pin 1234          đổi PIN điều khiển
+sudo nntm-dashboard demo on|off       gateway mô phỏng
+sudo nntm-dashboard vps URL U P|off   đẩy dữ liệu lên VPS
+sudo nntm-dashboard backup [f]        sao lưu data + .env     sudo nntm-dashboard restore f
+sudo nntm-dashboard hotspot on|off
+nntm-dashboard kiosk on|off           mở / thoát toàn màn hình
+sudo nntm-dashboard uninstall
+HELP
+    ;;
+esac

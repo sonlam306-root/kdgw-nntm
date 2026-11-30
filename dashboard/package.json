@@ -1,0 +1,23 @@
+{
+  "name": "nntm-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "NNTM Dashboard – Nông nghiệp thông minh (KD-GW): giám sát, điều khiển, 3D Digital Twin",
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "demo": "DEMO=1 node server.js",
+    "fake-gateway": "node tools/fake-gateway.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "mqtt": "^5.10.1",
+    "socket.io": "^4.8.1",
+    "three": "0.128.0"
+  },
+  "optionalDependencies": {
+    "aedes": "^1.2.0"
+  }
+}
