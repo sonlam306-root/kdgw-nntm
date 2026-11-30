@@ -249,6 +249,13 @@
     if (!r.ok) toast('✗ ' + (r.err || 'Lỗi'), 'err');
     return r;
   }
+  function ask(title, body, okText) {
+    return new Promise(res => {
+      const d = $('#dAsk'); $('#askT').textContent = title; $('#askB').innerHTML = body; $('#askOk').textContent = okText || 'Đồng ý';
+      $('#askOk').classList.toggle('danger', okText === 'TẮT TỔNG'); d.showModal();
+      d.onclose = () => { if (d.returnValue !== 'ok') return res(null); const o = {}; $$('#askB input').forEach(i => { o[i.name] = i.value.trim(); }); res(o); };
+    });
+  }
   function askPin() {
     return new Promise(res => { const d = $('#dPin'); $('#pinIn').value = ''; $('#pinErr').textContent = pin ? 'Mã PIN chưa đúng' : ''; d.showModal(); $('#pinIn').focus(); d.onclose = () => res(d.returnValue === 'ok' ? $('#pinIn').value.trim() : null); });
   }
@@ -264,12 +271,13 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-cmd]'); if (b) {
       const k = b.dataset.cmd;
-      if (k === 'tat_tong' && !confirm('Tắt toàn bộ bơm, đèn, quạt, sục khí và chuyển 3 khu sang chỉnh tay?')) return;
+      if (k === 'tat_tong' && !(await ask('Tắt toàn bộ tải?', '<p class="full" style="color:var(--mut)">Tắt bơm, đèn LED, quạt, hút khí, sục khí, còi và chuyển cả 3 khu sang chỉnh tay. Bật lại tự động bằng công tắc của từng khu.</p>', 'TẮT TỔNG'))) return;
       if (k === 'dat_ga') {
-        const v = prompt(`Số gà đang ở TRONG chuồng (tổng đàn ${cf().ga_tong}):`, te().ga_trong ?? ''); if (v == null) return;
-        const n = parseInt(v, 10); if (!(n >= 0 && n <= 500)) return toast('Số gà không hợp lệ', 'err');
-        const t = prompt('Tổng đàn (số gà nuôi):', cf().ga_tong); const tn = parseInt(t, 10);
-        return cmd({ cmd: 'dat_ga', trong: n, ...(tn >= 1 ? { tong: tn } : {}) });
+        const f = await ask('Đặt lại số gà', `<label>Số gà đang TRONG chuồng<input name="trong" inputmode="numeric" value="${esc(te().ga_trong ?? '')}"></label><label>Tổng đàn<input name="tong" inputmode="numeric" value="${esc(cf().ga_tong ?? '')}"></label>`, 'Lưu');
+        if (!f) return;
+        const n = parseInt(f.trong, 10), tn = parseInt(f.tong, 10);
+        if (!(n >= 0 && n <= 500) || !(tn >= 1 && tn <= 500)) return toast('✗ Số gà không hợp lệ', 'err');
+        return cmd({ cmd: 'dat_ga', trong: n, tong: tn });
       }
       b.disabled = true; await cmd({ cmd: k }); setTimeout(() => { b.disabled = false; }, 800); return;
     }

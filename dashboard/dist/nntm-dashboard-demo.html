@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NNTM · Nông nghiệp thông minh – Digital Twin</title>
 <style>/* Font tự lưu (không cần Internet): Be Vietnam Pro, JetBrains Mono, Saira Semi Condensed – @fontsource, giấy phép OFL */
 /* be-vietnam-pro-vietnamese-400-normal */
@@ -385,7 +385,7 @@ input[type=range]{flex:1;accent-color:var(--c,var(--accent));min-width:80px;heig
 .kpi .v small{font:11.5px var(--f-body);color:var(--mut);margin-left:2px}
 .kpi canvas{width:70px;height:26px}
 /* ---- modal */
-dialog{border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--fg);padding:0;width:min(560px,94vw);max-height:90vh}
+dialog{margin:auto;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--fg);padding:0;width:min(560px,94vw);max-height:90vh}
 dialog::backdrop{background:#000a}
 .dh{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
 .dh h2{font:600 17px var(--f-disp);flex:1}
@@ -458,6 +458,13 @@ dialog::backdrop{background:#000a}
     <div class="dh"><h2>Ngưỡng &amp; lịch tự động</h2><button class="btn" value="cancel">Đóng</button></div>
     <div class="db"><div class="fg" id="cfgForm"></div><div class="err" id="cfgErr"></div></div>
     <div class="df"><button class="btn" value="cancel">Huỷ</button><button class="btn pri" id="cfgSave" value="default">Lưu &amp; gửi xuống gateway</button></div>
+  </form>
+</dialog>
+<dialog id="dAsk">
+  <form method="dialog">
+    <div class="dh"><h2 id="askT"></h2></div>
+    <div class="db"><div class="fg" id="askB"></div></div>
+    <div class="df"><button class="btn" value="cancel">Huỷ</button><button class="btn pri" id="askOk" value="ok">Đồng ý</button></div>
   </form>
 </dialog>
 <dialog id="dPin">
@@ -2392,6 +2399,13 @@ dialog::backdrop{background:#000a}
     if (!r.ok) toast('✗ ' + (r.err || 'Lỗi'), 'err');
     return r;
   }
+  function ask(title, body, okText) {
+    return new Promise(res => {
+      const d = $('#dAsk'); $('#askT').textContent = title; $('#askB').innerHTML = body; $('#askOk').textContent = okText || 'Đồng ý';
+      $('#askOk').classList.toggle('danger', okText === 'TẮT TỔNG'); d.showModal();
+      d.onclose = () => { if (d.returnValue !== 'ok') return res(null); const o = {}; $$('#askB input').forEach(i => { o[i.name] = i.value.trim(); }); res(o); };
+    });
+  }
   function askPin() {
     return new Promise(res => { const d = $('#dPin'); $('#pinIn').value = ''; $('#pinErr').textContent = pin ? 'Mã PIN chưa đúng' : ''; d.showModal(); $('#pinIn').focus(); d.onclose = () => res(d.returnValue === 'ok' ? $('#pinIn').value.trim() : null); });
   }
@@ -2407,12 +2421,13 @@ dialog::backdrop{background:#000a}
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-cmd]'); if (b) {
       const k = b.dataset.cmd;
-      if (k === 'tat_tong' && !confirm('Tắt toàn bộ bơm, đèn, quạt, sục khí và chuyển 3 khu sang chỉnh tay?')) return;
+      if (k === 'tat_tong' && !(await ask('Tắt toàn bộ tải?', '<p class="full" style="color:var(--mut)">Tắt bơm, đèn LED, quạt, hút khí, sục khí, còi và chuyển cả 3 khu sang chỉnh tay. Bật lại tự động bằng công tắc của từng khu.</p>', 'TẮT TỔNG'))) return;
       if (k === 'dat_ga') {
-        const v = prompt(`Số gà đang ở TRONG chuồng (tổng đàn ${cf().ga_tong}):`, te().ga_trong ?? ''); if (v == null) return;
-        const n = parseInt(v, 10); if (!(n >= 0 && n <= 500)) return toast('Số gà không hợp lệ', 'err');
-        const t = prompt('Tổng đàn (số gà nuôi):', cf().ga_tong); const tn = parseInt(t, 10);
-        return cmd({ cmd: 'dat_ga', trong: n, ...(tn >= 1 ? { tong: tn } : {}) });
+        const f = await ask('Đặt lại số gà', `<label>Số gà đang TRONG chuồng<input name="trong" inputmode="numeric" value="${esc(te().ga_trong ?? '')}"></label><label>Tổng đàn<input name="tong" inputmode="numeric" value="${esc(cf().ga_tong ?? '')}"></label>`, 'Lưu');
+        if (!f) return;
+        const n = parseInt(f.trong, 10), tn = parseInt(f.tong, 10);
+        if (!(n >= 0 && n <= 500) || !(tn >= 1 && tn <= 500)) return toast('✗ Số gà không hợp lệ', 'err');
+        return cmd({ cmd: 'dat_ga', trong: n, tong: tn });
       }
       b.disabled = true; await cmd({ cmd: k }); setTimeout(() => { b.disabled = false; }, 800); return;
     }
