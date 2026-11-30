@@ -1,10 +1,10 @@
 # NNTM — Nông nghiệp thông minh vì tương lai xanh
 
 - Phần cứng: **KD-GW-HW-v1.2** (1 mạch chính + 1 module relay 8 kênh)
-- Profile: `profile.json` — **đã duyệt** (23/11/2026)
+- Profile: `profile.json` — **đã duyệt**, cập nhật danh sách thiết bị 30/11/2026 (đếm gà bằng IR, bơm 7V, sục khí theo oxy)
 - Khu: Trồng trọt · Chăn nuôi · Thủy sản · Trạm năng lượng · Trạm điều khiển
 - Vỏ hộp: `enclosure/stl/` (nắp khắc "Trường THCS Kim Đồng / Nông nghiệp thông minh")
-- Tài liệu: `docs/` — bảng cổng + sơ đồ đấu nối + mô phỏng 3D
+- Tài liệu: `docs/` — bảng cổng, sơ đồ đấu nối, kịch bản vận hành (`KICH_BAN_VAN_HANH.md`), mô phỏng 3D
 - Firmware: `firmware/` — giai đoạn tiếp theo (firmware lõi + profile NNTM)
 - Dashboard: `dashboard/` — giai đoạn tiếp theo (3D Digital Twin theo kiến trúc KimDong IOC, chạy Pi 5 + VPS)
 

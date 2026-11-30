@@ -82,7 +82,7 @@ for i, pt in enumerate(front):
 
 # ---------------- mép trái: nguồn, DI-F, RS485, DI1-8
 lx_ = 470
-items = [("3V3 5V G", "", [("3V3·5V·G", 18, "bold"), ("Nguồn 5V cho MQ-135", 15, "normal"), ("và YF-S201", 15, "normal")]),
+items = [("3V3 5V G", "", [("3V3·5V·G", 18, "bold"), ("Nguồn 5V cho 2 cặp", 15, "normal"), ("IR break-beam (DI5–6)", 15, "normal")]),
          ("DI-F", None, None), ("RS485", None, None)]
 ys = [470, 610, 750]
 for (pt, z, lines), yy in zip(items, ys):
@@ -102,7 +102,7 @@ box(lx_, yb, 230, 150, COL["DK"], [("DI1–4 · NÚT BẤM", 18, "bold"), ("Tr�
 for k, yy in zip(range(5, 9), (1090, 1210, 1330, 1450)):
     x1, y1 = port_xy(f"DI{k}")
     z, lines = dev(f"DI{k}")
-    lines[0] = (f"DI{k} · PHAO", 18, "bold")
+    lines[0] = (f"DI{k} · " + ("IR ĐẾM GÀ" if k in (5, 6) else "PHAO"), 18, "bold")
     wire(x1, y1, lx_ + 115, yy, COL[z], (-1, 0), (1, 0))
     box(lx_, yy, 230, 100, COL[z], lines)
 text(160, 1190, "G = GND chung", 16, "#666")
@@ -118,8 +118,8 @@ for pt, cx in back:
 x1, y1 = port_xy("I2C")
 wire(x1, y1, 1400, 465, "#555", (0, -1), (0, 1))
 box(1400, 420, 170, 90, "#555", [("I2C-EXT", 18, "bold"), ("Hub I2C 4 cổng", 15, "normal")])
-subs = [("SHT31 nhà kính", "nhiệt/ẩm KK · 0x44", "TT", 1050), ("BH1750", "ánh sáng · 0x23", "TT", 1280),
-        ("SHT31 chuồng gà", "nhiệt/ẩm · 0x45", "CN", 1510), ("INA226 năng lượng", "V/A ắc quy · 0x40", "NL", 1740)]
+subs = [("BH1750", "ánh sáng trồng trọt · 0x23", "TT", 1110),
+        ("SHT31 chuồng gà", "nhiệt/ẩm · 0x45", "CN", 1400), ("INA226 năng lượng", "V/A ắc quy · 0x40", "NL", 1690)]
 for t1, t2, z, cx in subs:
     wire(1400, 375, cx, 200 + 45, COL[z], (0, -1), (0, 1))
     box(cx, 200, 205, 90, COL[z], [(t1, 17, "bold"), (t2, 15, "normal")])
@@ -130,7 +130,7 @@ text(1200, 640, "USB: chỉ dùng khi nạp code", 14, "#777")
 x1, y1 = port_xy("LAN")
 wire(x1, y1, 1900, 485, COL["NET"], (0, -1), (0, 1))
 box(1900, 420, 230, 130, COL["NET"], [("LAN → Switch", 18, "bold"), ("Pi 5 + màn hình 7\"", 15, "normal"),
-                                      ("trạm điều khiển → VPS", 15, "normal"), ("Camera đếm gà → Pi 5", 15, "normal")])
+                                      ("trạm điều khiển → VPS", 15, "normal"), ("(không dùng camera)", 15, "normal")])
 # 12V
 x1, y1 = port_xy("12V")
 wire(x1, y1, 2200, 485, COL["NL"], (0, -1), (0, 1))
@@ -149,8 +149,8 @@ for k in range(1, 9):
     z, lines = dev(f"RLY{k}")
     wire(tx, ty, rx_dev - 130, yy, COL[z], d1, (-1, 0))
     box(rx_dev, yy, 260, 100 if k > 4 else 110, COL[z], lines)
-text(rx_dev, 1800, "Tải 12V: dây (+) vào COM, NO ra tải,", 16, "#555")
-text(rx_dev, 1824, "(−) tải về GND nguồn 12V", 16, "#555")
+text(rx_dev, 1800, "Tải: (+) nguồn vào COM (bơm: 7V từ LM2596), NO ra tải,", 16, "#555")
+text(rx_dev, 1824, "(−) tải về GND chung", 16, "#555")
 
 # ---------------- tiêu đề + chú giải
 text(40, 60, "NÔNG NGHIỆP THÔNG MINH – Sơ đồ đấu nối vào hộp gateway KD-GW", 34, "#123", "bold", "start")

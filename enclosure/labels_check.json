@@ -1,33 +1,9 @@
 [
  {
   "vach": "F",
-  "nhan": "ẨM ĐẤT",
-  "co_chu": 1.5,
-  "rong_mm": 8.9
- },
- {
-  "vach": "F",
-  "nhan": "TDS",
-  "co_chu": 2.0,
-  "rong_mm": 6.0
- },
- {
-  "vach": "F",
-  "nhan": "pH",
+  "nhan": "DP",
   "co_chu": 2.0,
   "rong_mm": 4.2
- },
- {
-  "vach": "F",
-  "nhan": "DO",
-  "co_chu": 2.0,
-  "rong_mm": 4.5
- },
- {
-  "vach": "F",
-  "nhan": "KHÍ",
-  "co_chu": 2.0,
-  "rong_mm": 5.3
  },
  {
   "vach": "F",
@@ -37,15 +13,39 @@
  },
  {
   "vach": "F",
-  "nhan": "T°NƯỚC",
-  "co_chu": 1.5,
-  "rong_mm": 9.0
+  "nhan": "DP",
+  "co_chu": 2.0,
+  "rong_mm": 4.2
  },
  {
   "vach": "F",
-  "nhan": "CÂN",
+  "nhan": "OXY",
   "co_chu": 2.0,
-  "rong_mm": 6.3
+  "rong_mm": 6.2
+ },
+ {
+  "vach": "F",
+  "nhan": "DP",
+  "co_chu": 2.0,
+  "rong_mm": 4.2
+ },
+ {
+  "vach": "F",
+  "nhan": "DP",
+  "co_chu": 2.0,
+  "rong_mm": 4.2
+ },
+ {
+  "vach": "F",
+  "nhan": "DP",
+  "co_chu": 2.0,
+  "rong_mm": 4.2
+ },
+ {
+  "vach": "F",
+  "nhan": "DP",
+  "co_chu": 2.0,
+  "rong_mm": 4.2
  },
  {
   "vach": "L",
@@ -110,14 +110,14 @@
  {
   "vach": "L",
   "nhan": "3V3 5V G",
-  "co_chu": 1.4,
-  "rong_mm": 9.7
+  "co_chu": 1.7,
+  "rong_mm": 11.8
  },
  {
   "vach": "L",
-  "nhan": "L.LƯỢNG",
-  "co_chu": 1.4,
-  "rong_mm": 9.4
+  "nhan": "DP",
+  "co_chu": 2.0,
+  "rong_mm": 4.2
  },
  {
   "vach": "L",

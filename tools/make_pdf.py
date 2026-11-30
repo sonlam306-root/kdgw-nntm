@@ -15,7 +15,7 @@ P = json.load(open(R + "/profile.json"))
 COL = {"TT": "#2e9d4e", "CN": "#e07b24", "TS": "#1f78c8", "NL": "#c99400", "DK": "#7b4fb0", "": "#9a9a9a"}
 S = ParagraphStyle("s", fontName="DV", fontSize=7.8, leading=9.6)
 SW = ParagraphStyle("w", fontName="DVB", fontSize=8, leading=10, textColor=colors.white)
-c = canvas.Canvas(R + "/docs/NNTM_Bo-cam-bien-va-dau-noi_v1.1.pdf")
+c = canvas.Canvas(R + "/docs/NNTM_Bo-cam-bien-va-dau-noi_v1.2.pdf")
 c.setTitle("NNTM – Bộ cảm biến, thiết bị và sơ đồ đấu nối KD-GW")
 
 def table_page(rows, title, sub):
@@ -43,12 +43,13 @@ table_page([p for p in ports if p["port"].startswith("RLY")], "NNTM – Tải đ
 c.setPageSize(landscape(A4)); W, H = landscape(A4)
 c.setFont("DVB", 15); c.drawString(12 * mm, H - 14 * mm, "NNTM – Nguồn, mạng và lưu ý")
 lines = [
- ("Nguồn", P["network"]["power"] + ". Tải 12V (bơm, quạt, đèn, còi) lấy trực tiếp từ ắc quy qua cầu chì riêng 10 A, không đi qua jack gateway."),
+ ("Nguồn", P["network"]["power"] + ". Tải 12V (quạt, hút khí, sục khí, đèn, còi) lấy trực tiếp từ ắc quy qua cầu chì riêng 10 A, không đi qua jack gateway."),
  ("Ước tính dòng 12V", "Gateway ~0.5 A; bơm 4 × 0.4 A; sục khí 0.3 A; van 0.3 A; đèn sưởi ~1 A; quạt 0.3 A; LED trồng ~1 A; đèn báo + còi 0.5 A → tối đa ~5.5 A khi bật cùng lúc."),
  ("Mạng", P["network"]["LAN"] + "."),
  ("Camera", P["network"]["camera"] + "."),
- ("Cảm biến 5V", "MQ-135 và YF-S201 lấy 5V từ cổng 3V3/5V/G. Ngõ ra MQ-135 phải qua cầu chia áp 10k/20k trước khi vào AI5 (ESP32 chỉ chịu 3.3V). YF-S201 đã có điện trở hạn dòng + diode kẹp trên mạch."),
- ("I2C", "Dùng hub I2C 4 cổng. SHT31 chuồng gà nối chân ADDR lên VCC để đổi địa chỉ 0x45. Tổng chiều dài dây I2C ≤ 1.5 m, chạy 100 kHz."),
+ ("Đếm gà (IR)", "2 cặp IR thu-phát (break-beam) lấy 5V từ cổng 3V3/5V/G, ngõ ra NPN cực thu hở vào DI5 (tia NGOÀI) và DI6 (tia TRONG), đặt cách nhau 4–5 cm ở lối cửa chuồng chỉ vừa 1 con. A rồi B = vào, B rồi A = ra. Firmware đọc MCP23017 200 lần/giây."),
+ ("Bơm tưới 7V", "Module hạ áp LM2596 (3A) chỉnh đúng 7.0 V trước khi nối bơm; ngõ ra + vào COM của RLY1, NO ra cực + bơm, cực − bơm về GND chung. Có phao DI7 khoá bơm khi bể cạn."),
+ ("I2C", "Dùng hub I2C 4 cổng: BH1750 (ánh sáng), SHT31 chuồng gà, INA226. SHT31 chuồng gà nối chân ADDR lên VCC để đổi địa chỉ 0x45. Tổng chiều dài dây I2C ≤ 1.5 m, chạy 100 kHz."),
  ("Cảm biến nước", "pH và DO cần hiệu chuẩn trước khi dùng; tháo đầu dò pH ngâm dung dịch bảo quản khi không dùng lâu. DO (AI4) giá cao – có thể lắp sau."),
  ("Nhãn vỏ", "Mọi chữ trên vỏ là chữ IN NỔI 0.6 mm: tên dự án trên nắp lõi, tên cổng trên vách, tên 8 relay trên nắp relay. In nắp đặt ngửa, không cần support; lớp 0.12 mm. Muốn chữ khác màu: đổi nhựa ở z = 4.0 mm khi in nắp."),
 ]

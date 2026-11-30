@@ -1,37 +1,37 @@
 # Nông nghiệp thông minh vì tương lai xanh — bảng cổng KD-GW
 
-Phần cứng: **KD-GW-HW-v1.2** (không sửa). Dự án: `nntm`. Trạng thái profile: **đã duyệt**.
+Phần cứng: **KD-GW-HW-v1.2** (không sửa). Dự án: `nntm`. Trạng thái profile: **đã duyệt (cập nhật danh sách thiết bị 30/11/2026)**.
 
 | Cổng | Loại | Nhãn trên vỏ | Khu | Thiết bị | Nguồn | Ghi chú |
 |---|---|---|---|---|---|---|
-| AI1 | analog | ẨM ĐẤT | Trồng trọt | Cảm biến độ ẩm đất điện dung v1.2 | 3V3 | Cắm vào giá thể luống tưới |
-| AI2 | analog | TDS | Trồng trọt | DFRobot Gravity TDS (dinh dưỡng thủy canh) | 3V3 | Đầu dò trong bể dung dịch thủy canh |
-| AI3 | analog | pH | Thủy sản | DFRobot Gravity pH V2 | 3V3 | Hiệu chuẩn pH 4.0 / 7.0 |
-| AI4 | analog | DO | Thủy sản | DFRobot Gravity DO (oxy hòa tan) – tuỳ chọn | 3V3 | Giá cao; có thể lắp sau |
-| AI5 | analog | KHÍ | Chăn nuôi | MQ-135 (khí NH3/khí độc chuồng) | 5V (rail) + chia áp 10k/20k | Lấy 5V từ cổng 3V3/5V/G; ngõ ra qua cầu chia áp |
-| AI6 | analog | DP | — | Trống | — |  |
-| OW | 1wire | T°NƯỚC | Thủy sản | DS18B20 chống nước ×2 (bể cá, bể thủy canh) | 3V3 | 2 cảm biến chung 1 dây |
-| LOAD | hx711 | CÂN | Chăn nuôi | Load cell 1 kg dưới máng ăn | E+ 4.3V | Biết lượng thức ăn còn lại |
+| AI1 | analog | DP | — | Trống (dự phòng) | — |  |
+| AI2 | analog | DP | — | Trống (dự phòng) | — |  |
+| AI3 | analog | DP | — | Trống (dự phòng) | — |  |
+| AI4 | analog | OXY | Thủy sản | DFRobot Gravity DO – oxy hòa tan (analog) | 3V3 | Đầu dò màng; hiệu chuẩn 1 điểm trong không khí bão hòa; bù nhiệt bằng nhiệt độ nước mặc định 28 °C |
+| AI5 | analog | DP | — | Trống (dự phòng) | — |  |
+| AI6 | analog | DP | — | Trống (dự phòng) | — |  |
+| OW | 1wire | DP | — | Trống (dự phòng) | — |  |
+| LOAD | hx711 | DP | — | Trống (dự phòng) | — |  |
 | DI1 | digital_in | 1 | Trạm điều khiển | Nút TRỒNG TRỌT | — | Nút nhấn tiếp điểm khô |
 | DI2 | digital_in | 2 | Trạm điều khiển | Nút CHĂN NUÔI | — |  |
 | DI3 | digital_in | 3 | Trạm điều khiển | Nút THỦY SẢN | — |  |
 | DI4 | digital_in | 4 | Trạm điều khiển | Nút TẮT/BẬT TỔNG | — | Nút nấm có khoá |
-| DI5 | digital_in | 5 | Thủy sản | Phao mực nước bể cá – THẤP | — | Phao từ tiếp điểm khô |
-| DI6 | digital_in | 6 | Thủy sản | Phao mực nước bể cá – CAO | — |  |
-| DI7 | digital_in | 7 | Trồng trọt | Phao bể dung dịch thủy canh – THẤP | — | Chống bơm chạy khô |
-| DI8 | digital_in | 8 | Chăn nuôi | Phao máng uống gà | — |  |
-| DI-F | pulse_in | L.LƯỢNG | Trồng trọt | Cảm biến lưu lượng YF-S201 (đường tưới) | 5V (rail) | Đo nước tưới tiêu thụ |
-| RS485 | modbus_rtu | DỰ PHÒNG | — | Dự phòng: cảm biến đất NPK Modbus | — |  |
-| PWR1 | pwm_12v | QUẠT | Chăn nuôi | Quạt thông gió 12V (chỉnh tốc độ theo nhiệt độ) | 12V PWM |  |
-| PWR2 | pwm_12v | LED | Trồng trọt | LED dây trồng cây 12V (chỉnh độ sáng) | 12V PWM |  |
-| SERVO | servo | MÁNG ĂN | Chăn nuôi | Servo MG90S mở cửa máng ăn | 5V |  |
-| I2C | i2c | I2C | — | Hub I2C 4 cổng: SHT31 nhà kính (0x44), SHT31 chuồng gà (0x45), BH1750 ánh sáng (0x23), INA226 trạm năng lượng (0x40) | 3V3 | Dây I2C ≤ 1.5 m |
-| RLY1 | relay | BƠM TƯỚI | Trồng trọt | Bơm tưới nhỏ giọt 12V | 12V |  |
-| RLY2 | relay | BƠM THỦY CANH | Trồng trọt | Bơm tuần hoàn thủy canh 12V | 12V |  |
-| RLY3 | relay | BƠM LỌC | Thủy sản | Bơm lọc / tuần hoàn bể cá 12V | 12V |  |
-| RLY4 | relay | SỤC KHÍ | Thủy sản | Máy sục khí 12V | 12V |  |
-| RLY5 | relay | NƯỚC UỐNG | Chăn nuôi | Van điện từ / bơm mini cấp máng uống 12V | 12V |  |
-| RLY6 | relay | ĐÈN SƯỞI | Chăn nuôi | Đèn sưởi chuồng gà 12V | 12V |  |
+| DI5 | digital_in | 5 | Chăn nuôi | Cảm biến IR thu-phát (break-beam) A – phía NGOÀI cửa chuồng | 5V (rail) | Ngõ ra NPN cực thu hở; tia cách tia B 4–5 cm |
+| DI6 | digital_in | 6 | Chăn nuôi | Cảm biến IR thu-phát (break-beam) B – phía TRONG cửa chuồng | 5V (rail) | A→B = gà vào, B→A = gà ra; không dùng camera |
+| DI7 | digital_in | 7 | Trồng trọt | Phao mực nước bể tưới – THẤP | — | Phao từ tiếp điểm khô; THẤP = khóa bơm (chống chạy khô) |
+| DI8 | digital_in | 8 | Thủy sản | Phao mực nước bể cá – THẤP | — | Phao từ tiếp điểm khô; THẤP = báo động |
+| DI-F | pulse_in | DP | — | Trống (dự phòng) | — |  |
+| RS485 | modbus_rtu | DP | — | Trống (dự phòng) | — |  |
+| PWR1 | pwm_12v | QUẠT | Chăn nuôi | Quạt thông gió chuồng gà 12V (tốc độ theo nhiệt độ) | 12V PWM |  |
+| PWR2 | pwm_12v | LED | Trồng trọt | LED dây trồng cây 12V (độ sáng bù theo ánh sáng) | 12V PWM |  |
+| SERVO | servo | MÁNG ĂN | Chăn nuôi | Servo MG90S mở cửa máng ăn tự động | 5V | Mở theo giờ cho ăn |
+| I2C | i2c | I2C | — | Hub I2C: BH1750 ánh sáng khu trồng trọt (0x23), SHT31 nhiệt độ/độ ẩm chuồng gà (0x45), INA226 trạm năng lượng (0x40) | 3V3 | Dây I2C ≤ 1.5 m |
+| RLY1 | relay | BƠM TƯỚI | Trồng trọt | Máy bơm tưới 7V DC | 7V (buck từ 12V) | Module hạ áp LM2596 chỉnh 7.0 V → COM relay; NO → bơm |
+| RLY2 | relay | HÚT KHÍ | Chăn nuôi | Quạt hút khí chuồng gà 12V | 12V |  |
+| RLY3 | relay | SỤC KHÍ | Thủy sản | Máy sục khí bể cá | 12V | Bật theo oxy hòa tan + chu kỳ nền |
+| RLY4 | relay | DP | — | Trống (dự phòng) | — |  |
+| RLY5 | relay | DP | — | Trống (dự phòng) | — |  |
+| RLY6 | relay | DP | — | Trống (dự phòng) | — |  |
 | RLY7 | relay | ĐÈN BÁO | Trạm điều khiển | Đèn xoay cảnh báo 12V | 12V |  |
 | RLY8 | relay | CÒI HÚ | Trạm điều khiển | Còi hú 12V | 12V |  |
 
@@ -40,5 +40,5 @@ Cổng chưa dùng: không có
 ## Mạng, camera, nguồn
 
 - **LAN:** Switch/router → Raspberry Pi 5 (edge, chạy dashboard + màn hình 7" ở trạm điều khiển) → VPS
-- **camera:** Camera đếm gà (ESP32-CAM hoặc webcam USB trên Pi 5) – luồng RTSP thẳng lên Pi 5, không qua gateway
-- **power:** Pin mặt trời 12V 30W → bộ sạc 10A → ắc quy 12V 7Ah → cầu chì → jack 12V gateway + nguồn 12V cho tải qua relay
+- **camera:** Không dùng camera đếm gà (đếm bằng 2 tia IR). Cổng camera của nền tảng vẫn để trống cho mục đích khác
+- **power:** Pin mặt trời 12V 30W → bộ sạc 10A → ắc quy 12V 7Ah → cầu chì → jack 12V gateway + nguồn 12V cho tải qua relay; nhánh 7V cho bơm tưới qua module hạ áp LM2596
