@@ -5,7 +5,8 @@
   'use strict';
   const DEFAULT_CFG = {
     tuoi_gio: ['06:00', '11:00', '16:00'], tuoi_giay: 60,      // TT-bom
-    led_tu: '06:00', led_den: '18:00', lux_muc: 2000, led_min: 20, // TT-led
+    led_tu: '06:00', led_den: '18:00', as_muc: 40, led_min: 20,     // TT-led (ánh sáng %, quang trở)
+    muc_thap: 20,                                                // bể tưới / bể cá dưới 20 % = thấp
     quat_t0: 28, quat_t1: 34,                                    // CN-quat
     hut_t: 32, hut_phut: 5,                                      // CN-hut
     an_gio: ['07:00', '11:00', '17:00'], an_giay: 3,             // CN-an
@@ -23,9 +24,9 @@
     const cfg = Object.assign({}, DEFAULT_CFG, opts.cfg || {});
     const st = { bom: false, led: 0, quat: 0, hut: false, an: false, suc: false, den_bao: false, coi: false, khoa_bom: false,
       auto: { tt: true, cn: true, ts: true } };
-    const S = { lux: 0, t_cn: 29, h_cn: 70, do: 6.2, lv_tt: 1, lv_ts: 1, ir_a: 0, ir_b: 0,
+    const S = { anh_sang: 0, t_cn: 29, h_cn: 70, do: 6.2, muc_tt: 90, muc_ts: 85, lv_tt: 1, lv_ts: 1, ir_a: 0, ir_b: 0,
       ga_trong: Math.round(cfg.ga_tong * 0.6), ga_vao: 0, ga_ra: 0, bat_v: 12.8, bat_a: 0, pv_w: 0, rssi: -58, up: 0 };
-    let cloud = 0.8, tankUse = 0, tankLowFor = 0, fishLowFor = 0, nextGa = 8, feedLeft = 0, manualBom = false;
+    let cloud = 0.8, tankLowFor = 0, fishLowFor = 0, nextGa = 8, feedLeft = 0, manualBom = false;
     let lastMin = -1, dayKey = '', pending = [];
     const stKey = () => JSON.stringify(st);
     let lastSt = stKey();
@@ -36,20 +37,22 @@
       const h = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
       cloud = clamp(cloud + (rnd() - 0.5) * 0.02 * dt, 0.35, 1);
       const sun = h > 6 && h < 18 ? Math.sin(Math.PI * (h - 6) / 12) : 0;
-      S.lux = Math.round(sun * 12000 * cloud + (st.led / 100) * 900 + rnd() * 20);
+      S.anh_sang = Math.round(Math.min(100, sun * 95 * cloud + rnd() * 2));   // quang trở đặt ngoài vùng LED
       const tAmb = 26.5 + 6.5 * Math.max(0, Math.sin(Math.PI * (h - 8) / 12));
       const cool = st.quat / 100 * 2.2 + (st.hut ? 0.8 : 0);
       S.t_cn = r1(S.t_cn + ((tAmb - cool) - S.t_cn) * 0.02 * dt + (rnd() - 0.5) * 0.05);
       S.h_cn = Math.round(clamp(S.h_cn + ((85 - (S.t_cn - 24) * 3) - S.h_cn) * 0.01 * dt + (rnd() - 0.5) * 0.4, 40, 95));
       // oxy hòa tan: sục khí đẩy về ~7.8, không sục giảm dần về ~2.5 (tăng tốc cho trưng bày)
       S.do = r2(clamp(S.do + (st.suc ? (7.8 - S.do) * 0.03 : (2.5 - S.do) * 0.004) * dt + (rnd() - 0.5) * 0.02, 0, 12));
-      // bể tưới: hết nước sau ~4 phút bơm, "người chăm" đổ đầy sau 60 s
-      if (st.bom) tankUse += dt;
-      if (tankUse > 240) S.lv_tt = 0;
-      if (!S.lv_tt) { tankLowFor += dt; if (tankLowFor > 60) { S.lv_tt = 1; tankUse = 0; tankLowFor = 0; } }
-      // bể cá: thỉnh thoảng thấp (rò / bay hơi), châm lại sau 45 s
-      if (S.lv_ts && rnd() < 0.0004 * dt) S.lv_ts = 0;
-      if (!S.lv_ts) { fishLowFor += dt; if (fishLowFor > 45) { S.lv_ts = 1; fishLowFor = 0; } }
+      // bể tưới (tấm mực nước, %): mỗi giây bơm hạ ~0,33 %, cạn thì "người chăm" đổ đầy sau 60 s
+      if (st.bom) S.muc_tt = Math.max(5, S.muc_tt - 0.33 * dt);
+      if (S.muc_tt < cfg.muc_thap) { tankLowFor += dt; if (tankLowFor > 60) { S.muc_tt = 95; tankLowFor = 0; } }
+      S.muc_tt = Math.round(S.muc_tt * 10) / 10;
+      // bể cá: thỉnh thoảng tụt (rò / bay hơi), châm lại sau 45 s
+      if (S.muc_ts >= cfg.muc_thap && rnd() < 0.0004 * dt) S.muc_ts = 15;
+      if (S.muc_ts < cfg.muc_thap) { fishLowFor += dt; if (fishLowFor > 45) { S.muc_ts = 85; fishLowFor = 0; } }
+      S.muc_ts = Math.round(clamp(S.muc_ts + (rnd() - 0.5) * 0.4, 0, 100) * 10) / 10;
+      S.lv_tt = S.muc_tt >= cfg.muc_thap ? 1 : 0; S.lv_ts = S.muc_ts >= cfg.muc_thap ? 1 : 0;
       // năng lượng: pin mặt trời 30 W
       S.pv_w = r1(sun * 30 * cloud);
       const load = (st.bom ? 4.2 : 0) + st.led * 0.12 + st.quat * 0.03 + (st.hut ? 2.4 : 0) + (st.suc ? 3 : 0) + (st.den_bao ? 3 : 0) + 2.5;
@@ -98,8 +101,7 @@
       if (st.auto.tt) {
         st.bom = inWindowList(cfg.tuoi_gio, nowMin + sec / 60, cfg.tuoi_giay / 60);
         const on = nowMin >= hm(cfg.led_tu) && nowMin < hm(cfg.led_den);
-        const sunLux = Math.max(0, S.lux - st.led / 100 * 900);
-        st.led = on && sunLux < cfg.lux_muc ? Math.max(cfg.led_min, Math.round((cfg.lux_muc - sunLux) / cfg.lux_muc * 100)) : 0;
+        st.led = on && S.anh_sang < cfg.as_muc ? Math.max(cfg.led_min, Math.round((cfg.as_muc - S.anh_sang) / cfg.as_muc * 100)) : 0;
       } else st.bom = manualBom;
       st.khoa_bom = !S.lv_tt;
       if (st.khoa_bom) st.bom = false;                 // luôn chặn, cả khi chỉnh tay

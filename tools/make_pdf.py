@@ -47,10 +47,11 @@ lines = [
  ("Ước tính dòng 12V", "Gateway ~0.5 A; bơm 4 × 0.4 A; sục khí 0.3 A; van 0.3 A; đèn sưởi ~1 A; quạt 0.3 A; LED trồng ~1 A; đèn báo + còi 0.5 A → tối đa ~5.5 A khi bật cùng lúc."),
  ("Mạng", P["network"]["LAN"] + "."),
  ("Camera", P["network"]["camera"] + "."),
- ("Đếm gà (IR)", "2 cặp IR thu-phát (break-beam) lấy 5V từ cổng 3V3/5V/G, ngõ ra NPN cực thu hở vào DI5 (tia NGOÀI) và DI6 (tia TRONG), đặt cách nhau 4–5 cm ở lối cửa chuồng chỉ vừa 1 con. A rồi B = vào, B rồi A = ra. Firmware đọc MCP23017 200 lần/giây."),
- ("Bơm tưới 7V", "Module hạ áp LM2596 (3A) chỉnh đúng 7.0 V trước khi nối bơm; ngõ ra + vào COM của RLY1, NO ra cực + bơm, cực − bơm về GND chung. Có phao DI7 khoá bơm khi bể cạn."),
- ("I2C", "Dùng hub I2C 4 cổng: BH1750 (ánh sáng), SHT31 chuồng gà, INA226. SHT31 chuồng gà nối chân ADDR lên VCC để đổi địa chỉ 0x45. Tổng chiều dài dây I2C ≤ 1.5 m, chạy 100 kHz."),
- ("Cảm biến nước", "pH và DO cần hiệu chuẩn trước khi dùng; tháo đầu dò pH ngâm dung dịch bảo quản khi không dùng lâu. DO (AI4) giá cao – có thể lắp sau."),
+ ("Đếm gà (IR)", "2 module hồng ngoại vật cản FC-51 (VCC 3V3, GND, OUT) gắn ở vách lối cửa chuồng, chiếu ngang qua lối: OUT của module NGOÀI vào DI5, module TRONG vào DI6, cách nhau 4–5 cm. Vặn biến trở để đèn trên module chỉ sáng khi có vật trong lối (~5 cm), không bắt vách đối diện. A rồi B = vào, B rồi A = ra."),
+ ("Ánh sáng, mực nước, nhiệt ẩm", "Module quang trở: VCC 3V3, GND, AO vào AI1. Tấm cảm biến mực nước (+ 3V3, − GND, S vào AI2 bể tưới / AI3 bể cá), dựng đứng sát thành bể, phần mạch in phải ở trên mặt nước; tấm bị ăn mòn sau vài tháng, thay mới ~8k. DHT11: VCC 3V3, GND, DATA vào DQ của cổng OW."),
+ ("Số mô phỏng", "Oxy hòa tan, công suất pin mặt trời và ắc quy là số mô phỏng do gateway tính (không mua đầu đo oxy ~3–4 triệu, không dùng INA226). Dashboard ghi rõ 'mô phỏng'."),
+ ("Bơm tưới 7V", "Module hạ áp LM2596 (3A) chỉnh đúng 7.0 V trước khi nối bơm; ngõ ra + vào COM của RLY1, NO ra cực + bơm, cực − bơm về GND chung. Tấm mực nước AI2 dưới 20 % thì khoá bơm."),
+  ("Cảm biến nước", "pH và DO cần hiệu chuẩn trước khi dùng; tháo đầu dò pH ngâm dung dịch bảo quản khi không dùng lâu. DO (AI4) giá cao – có thể lắp sau."),
  ("Nhãn vỏ", "Mọi chữ trên vỏ là chữ IN NỔI 0.6 mm: tên dự án trên nắp lõi, tên cổng trên vách, tên 8 relay trên nắp relay. In nắp đặt ngửa, không cần support; lớp 0.12 mm. Muốn chữ khác màu: đổi nhựa ở z = 4.0 mm khi in nắp."),
 ]
 y = H - 26 * mm

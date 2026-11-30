@@ -2,7 +2,7 @@
 // Phần cứng đã đóng băng: chân dưới đây lấy đúng HARDWARE.md, KHÔNG sửa trừ khi đổi bản phần cứng.
 #pragma once
 
-#define FW_VERSION        "nntm-1.0.1"
+#define FW_VERSION        "nntm-1.1.0"
 
 // ---- định danh (phải khớp server: MQTT_PREFIX, GW_USER) ----
 #define TOPIC_PREFIX_DEF  "nntm"
@@ -22,8 +22,10 @@
 #define W_MOSI 23
 #define W_CS 5
 #define W_INT 13
-#define PIN_AI_DO   35      // AI4 · OXY
-#define PIN_OW      4       // 1-Wire (tuỳ chọn: DS18B20 trong bể cá → bù nhiệt cho DO)
+#define PIN_AI_LDR  32      // AI1 · quang trở (module LDR, chân AO)
+#define PIN_AI_MTT  33      // AI2 · tấm mực nước bể tưới
+#define PIN_AI_MTS  34      // AI3 · tấm mực nước bể cá
+#define PIN_DHT     4       // cổng OW (DQ) · DHT11 (mạch đã có điện trở kéo lên 4.7k)
 #define PIN_PWR1    2       // QUẠT chuồng gà (12V PWM)
 #define PIN_PWR2    15      // LED trồng cây (12V PWM)
 #define PIN_SERVO   14      // MÁNG ĂN
@@ -41,31 +43,20 @@
 #define DI_BTN_TONG 4       // nút TẮT/BẬT TỔNG (giữ 8 s: mở Wi-Fi cấu hình)
 #define DI_IR_A     5       // tia IR NGOÀI cửa chuồng
 #define DI_IR_B     6       // tia IR TRONG cửa chuồng
-#define DI_PHAO_TT  7       // phao bể tưới – THẤP
-#define DI_PHAO_TS  8       // phao bể cá – THẤP
 
-// Mặc định cực tính (đổi được qua Serial: "set ir_inv 0/1", "set phao_inv 0/1", lưu NVS)
-//  IR break-beam / E18-D80NK ngõ NPN: tia bị che → kéo xuống GND → đọc 0.  IR_BLOCKED_LOW = 1
-//  Phao từ tiếp điểm khô lắp sao cho NƯỚC THẤP → tiếp điểm ĐÓNG → đọc 0.  PHAO_LOW_CLOSED = 1
+// Cực tính IR (đổi qua Serial "set ir_inv 0/1"): module FC-51 có vật → OUT xuống 0 → IR_BLOCKED_LOW = 1
 #define IR_BLOCKED_LOW_DEF   1
-#define PHAO_LOW_CLOSED_DEF  1
+// Module quang trở thường: càng TỐI điện áp AO càng CAO → LDR_DARK_HIGH = 1 (đảo: "set ldr_inv 1")
+#define LDR_DARK_HIGH_DEF    1
+// Tấm mực nước: điện áp khi ngập hết phần vạch (đo thật rồi "cal muc_tt" / "cal muc_ts" lúc bể đầy)
+#define MUC_FULL_MV_DEF      1400
 
-// ---- cảm biến I2C ----
-#define ADDR_BH1750  0x23
-#define ADDR_SHT31   0x45   // chân ADDR nối VCC
-#define ADDR_INA_BAT 0x40   // INA226 phía ắc quy
-#define ADDR_INA_PV  0x41   // INA226 phía pin mặt trời (tuỳ chọn, A0 nối VCC). Không có → không báo pv_w
-// Pin mặt trời: mô hình không nối tấm pin thật → gateway tự tạo số công suất theo giờ trong ngày (6h–18h, có mây ngẫu nhiên)
-#define PV_SIM        1      // 1 = số mô phỏng; 0 = đo bằng INA226 0x41
-#define PV_SIM_MAX_W  30.0f  // công suất đỉnh lúc 12h (tấm 30 W)
-#define INA_SHUNT_OHM 0.01f // module R010 (8 A). Module R100 thì 0.1 và tối đa 0.8 A
-#define INA_MAX_A     8.0f
-
-// ---- oxy hòa tan DFRobot Gravity (SEN0237), hiệu chuẩn 1 điểm ----
-#define DO_CAL_MV_DEF   1600   // điện áp trong không khí bão hòa (mặc định của DFRobot) – nên hiệu chuẩn lại
-#define DO_CAL_T_DEF    25.0f
-#define WATER_T_DEF     28.0f  // nhiệt độ nước khi không có DS18B20
-#define DO_MIN_MV       20     // dưới mức này coi như chưa cắm đầu dò
+// ---- số mô phỏng (bản giá rẻ: không mua đầu đo oxy, không dùng INA226) ----
+// Oxy: có sục khí → tăng dần về ~7,8 mg/L; không sục → giảm dần về ~2,5 mg/L (tăng tốc cho dễ quan sát)
+#define DO_SIM_UP     0.03f
+#define DO_SIM_DOWN   0.004f
+// Pin mặt trời: sin 6h–18h × mây ngẫu nhiên; ắc quy: sạc/xả theo pin MT trừ tải đang bật
+#define PV_SIM_MAX_W  30.0f
 
 // ---- máng ăn ----
 #define SERVO_CLOSE_DEG 0
@@ -74,7 +65,6 @@
 // ---- an toàn ----
 #define PUMP_MANUAL_MAX_S  600   // bơm bật tay tự tắt sau 10 phút (chống tràn)
 #define SUC_BOOST_S        900   // nút THỦY SẢN: sục 15 phút
-#define LED_LUX_GAIN       0     // lx mà LED đóng góp vào BH1750 ở 100% (0 = cảm biến đặt ngoài vùng LED)
 #define GA_MAX             500
 
 // ---- chu kỳ ----

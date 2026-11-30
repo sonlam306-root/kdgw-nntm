@@ -82,7 +82,7 @@ for i, pt in enumerate(front):
 
 # ---------------- mép trái: nguồn, DI-F, RS485, DI1-8
 lx_ = 470
-items = [("3V3 5V G", "", [("3V3·5V·G", 18, "bold"), ("Nguồn 5V cho 2 cặp", 15, "normal"), ("IR break-beam (DI5–6)", 15, "normal")]),
+items = [("3V3 5V G", "", [("3V3·5V·G", 18, "bold"), ("Nguồn 3V3 cho FC-51,", 15, "normal"), ("LDR, tấm mực nước", 15, "normal")]),
          ("DI-F", None, None), ("RS485", None, None)]
 ys = [470, 610, 750]
 for (pt, z, lines), yy in zip(items, ys):
@@ -102,7 +102,7 @@ box(lx_, yb, 230, 150, COL["DK"], [("DI1–4 · NÚT BẤM", 18, "bold"), ("Tr�
 for k, yy in zip(range(5, 9), (1090, 1210, 1330, 1450)):
     x1, y1 = port_xy(f"DI{k}")
     z, lines = dev(f"DI{k}")
-    lines[0] = (f"DI{k} · " + ("IR ĐẾM GÀ" if k in (5, 6) else "PHAO"), 18, "bold")
+    if k in (5, 6): lines[0] = (f"DI{k} · IR ĐẾM GÀ", 18, "bold")
     wire(x1, y1, lx_ + 115, yy, COL[z], (-1, 0), (1, 0))
     box(lx_, yy, 230, 100, COL[z], lines)
 text(160, 1190, "G = GND chung", 16, "#666")
@@ -114,15 +114,10 @@ for pt, cx in back:
     z, lines = dev(pt)
     wire(x1, y1, cx, 410 + 60, COL[z], (0, -1), (0, 1))
     box(cx, 410, 225, 120, COL[z], lines)
-# hub I2C + 4 cảm biến
+# I2C: bản giá rẻ không dùng cảm biến I2C (DHT11 ở cổng OW, ánh sáng + mực nước ở AI)
 x1, y1 = port_xy("I2C")
-wire(x1, y1, 1400, 465, "#555", (0, -1), (0, 1))
-box(1400, 420, 170, 90, "#555", [("I2C-EXT", 18, "bold"), ("Hub I2C 4 cổng", 15, "normal")])
-subs = [("BH1750", "ánh sáng trồng trọt · 0x23", "TT", 1110),
-        ("SHT31 chuồng gà", "nhiệt/ẩm · 0x45", "CN", 1400), ("INA226 năng lượng", "V/A ắc quy · 0x40", "NL", 1690)]
-for t1, t2, z, cx in subs:
-    wire(1400, 375, cx, 200 + 45, COL[z], (0, -1), (0, 1))
-    box(cx, 200, 205, 90, COL[z], [(t1, 17, "bold"), (t2, 15, "normal")])
+wire(x1, y1, 1400, 465, "#9a9a9a", (0, -1), (0, 1), dash=True)
+box(1400, 420, 230, 90, "#9a9a9a", [("I2C-EXT", 18, "bold"), ("để trống (bản giá rẻ)", 15, "normal")])
 x1, y1 = port_xy("USB")
 wire(x1, y1, 1200, 620, "#9a9a9a", (0, -1), (0, 1), dash=True)
 text(1200, 640, "USB: chỉ dùng khi nạp code", 14, "#777")
@@ -134,8 +129,7 @@ box(1900, 420, 230, 130, COL["NET"], [("LAN → Switch", 18, "bold"), ("Pi 5 + m
 # 12V
 x1, y1 = port_xy("12V")
 wire(x1, y1, 2200, 485, COL["NL"], (0, -1), (0, 1))
-box(2200, 420, 270, 130, COL["NL"], [("12V ← NĂNG LƯỢNG", 17, "bold"), ("Pin mặt trời 30W → sạc 10A", 15, "normal"),
-                                     ("→ ắc quy 12V 7Ah → cầu chì", 15, "normal"), ("→ jack gateway + tải 12V", 15, "normal")])
+box(2200, 420, 270, 130, COL["NL"], [("12V ← NGUỒN", 17, "bold"), ("Adapter 12V 5A → jack", 15, "normal"), ("gateway + tải 12V", 15, "normal"), ("(pin MT, ắc quy: mô phỏng)", 15, "normal")])
 
 # ---------------- relay
 rx_dev = 2580

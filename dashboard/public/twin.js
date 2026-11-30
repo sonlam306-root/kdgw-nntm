@@ -113,7 +113,7 @@
       box(TT, frameM, 0.4, 2, 0.4, TX - 20, 20.5, z, false); box(TT, frameM, 0.4, 2, 0.4, TX + 20, 20.5, z, false);
     });
     const ledLight = new T.PointLight(0xff4fe0, 0, 70, 1.8); ledLight.position.set(TX, 17, TZ); TT.add(ledLight);
-    // cảm biến ánh sáng (BH1750) trên cột
+    // cảm biến ánh sáng (quang trở) trên cột
     cyl(TT, frameM, 0.4, 12, TX + 24, 6, TZ + 18); box(TT, mat(0x2b5fb8), 3, 1.2, 2.4, TX + 24, 12.6, TZ + 18);
     // bể tưới + phao + bơm 7V + ống tưới
     const tankX = -22, tankZ = 12;
@@ -316,8 +316,8 @@
     let screenDirty = true;
     function update(d) {
       D = d || D; const t = D.tele || {}, s = D.state || {};
-      target.tank = t.lv_tt === 0 ? 0.12 : 0.72;
-      target.pond = t.lv_ts === 0 ? 0.5 : 0.85;
+      target.tank = typeof t.muc_tt === 'number' ? Math.max(0.05, t.muc_tt / 100 * 0.85) : (t.lv_tt === 0 ? 0.12 : 0.72);
+      target.pond = typeof t.muc_ts === 'number' ? Math.max(0.3, 0.3 + t.muc_ts / 100 * 0.6) : (t.lv_ts === 0 ? 0.5 : 0.85);
       ledBars.forEach(b => { b.material.emissiveIntensity = (s.led || 0) / 100 * 2.2; });
       ledLight.intensity = (s.led || 0) / 100 * 2.4;
       drops.visible = !!s.bom; pump.material.emissive = new T.Color(s.bom ? 0x0b3a88 : 0x000000);
@@ -333,8 +333,8 @@
       battLvl.scale.x = Math.max(0.3, 10 * lvl); battLvl.position.x = NX + 30 - 5 + battLvl.scale.x / 2;
       battLvl.material.color.set(lvl > 0.5 ? 0x3ccf8e : lvl > 0.25 ? 0xf5a33b : 0xf2546a);
       gwLed.material.color.set(D.gw && D.gw.online ? 0x3ccf8e : 0xf2546a);
-      // ánh sáng ban ngày theo lux đo được
-      const day = Math.max(0, Math.min(1, (t.lux || 0) / 6000));
+      // ánh sáng ban ngày theo quang trở (%)
+      const day = Math.max(0, Math.min(1, (t.anh_sang || 0) / 60));
       sun.intensity = 0.25 + day * 1.0; hemi.intensity = 0.38 + day * 0.3;
       sun.color.setHSL(0.1, 0.5, 0.65 + day * 0.25);
       // số gà ngoài sân
@@ -369,7 +369,7 @@
       g.fillStyle = '#06131d'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#47d6a0'; g.font = '600 26px sans-serif'; g.fillText('NNTM · KIM ĐỒNG', 20, 40);
       g.fillStyle = '#8ba5b7'; g.font = '20px sans-serif'; g.fillText(new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }), 400, 40);
-      const rows = [['Ánh sáng', (t.lux ?? '–') + ' lx', '#3cc46a'], ['Chuồng gà', (t.t_cn ?? '–') + ' °C', '#f08a32'], ['Gà trong chuồng', `${t.ga_trong ?? '–'}/${(D.cfg || {}).ga_tong ?? '–'}`, '#f08a32'], ['Oxy hòa tan', (t.do ?? '–') + ' mg/L', '#3d9bf0'], ['Ắc quy', (t.bat_v ?? '–') + ' V', '#f2c14e']];
+      const rows = [['Ánh sáng', (t.anh_sang ?? '–') + ' %', '#3cc46a'], ['Chuồng gà', (t.t_cn ?? '–') + ' °C', '#f08a32'], ['Gà trong chuồng', `${t.ga_trong ?? '–'}/${(D.cfg || {}).ga_tong ?? '–'}`, '#f08a32'], ['Oxy hòa tan', (t.do ?? '–') + ' mg/L', '#3d9bf0'], ['Ắc quy', (t.bat_v ?? '–') + ' V', '#f2c14e']];
       rows.forEach(([a, b, c], i) => { const y = 88 + i * 42; g.fillStyle = c; g.fillRect(20, y - 20, 6, 26); g.fillStyle = '#c9d8e2'; g.font = '22px sans-serif'; g.fillText(a, 38, y); g.fillStyle = '#ffffff'; g.font = '600 24px monospace'; g.textAlign = 'right'; g.fillText(b, 490, y); g.textAlign = 'left'; });
       if (s.den_bao) { g.fillStyle = '#f2546a'; g.fillRect(0, h - 10, w, 10); }
       screenC.tex.needsUpdate = true;

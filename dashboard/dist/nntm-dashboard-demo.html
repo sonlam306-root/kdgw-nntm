@@ -1535,7 +1535,8 @@ dialog::backdrop{background:#000a}
   'use strict';
   const DEFAULT_CFG = {
     tuoi_gio: ['06:00', '11:00', '16:00'], tuoi_giay: 60,      // TT-bom
-    led_tu: '06:00', led_den: '18:00', lux_muc: 2000, led_min: 20, // TT-led
+    led_tu: '06:00', led_den: '18:00', as_muc: 40, led_min: 20,     // TT-led (ánh sáng %, quang trở)
+    muc_thap: 20,                                                // bể tưới / bể cá dưới 20 % = thấp
     quat_t0: 28, quat_t1: 34,                                    // CN-quat
     hut_t: 32, hut_phut: 5,                                      // CN-hut
     an_gio: ['07:00', '11:00', '17:00'], an_giay: 3,             // CN-an
@@ -1553,9 +1554,9 @@ dialog::backdrop{background:#000a}
     const cfg = Object.assign({}, DEFAULT_CFG, opts.cfg || {});
     const st = { bom: false, led: 0, quat: 0, hut: false, an: false, suc: false, den_bao: false, coi: false, khoa_bom: false,
       auto: { tt: true, cn: true, ts: true } };
-    const S = { lux: 0, t_cn: 29, h_cn: 70, do: 6.2, lv_tt: 1, lv_ts: 1, ir_a: 0, ir_b: 0,
+    const S = { anh_sang: 0, t_cn: 29, h_cn: 70, do: 6.2, muc_tt: 90, muc_ts: 85, lv_tt: 1, lv_ts: 1, ir_a: 0, ir_b: 0,
       ga_trong: Math.round(cfg.ga_tong * 0.6), ga_vao: 0, ga_ra: 0, bat_v: 12.8, bat_a: 0, pv_w: 0, rssi: -58, up: 0 };
-    let cloud = 0.8, tankUse = 0, tankLowFor = 0, fishLowFor = 0, nextGa = 8, feedLeft = 0, manualBom = false;
+    let cloud = 0.8, tankLowFor = 0, fishLowFor = 0, nextGa = 8, feedLeft = 0, manualBom = false;
     let lastMin = -1, dayKey = '', pending = [];
     const stKey = () => JSON.stringify(st);
     let lastSt = stKey();
@@ -1566,20 +1567,22 @@ dialog::backdrop{background:#000a}
       const h = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
       cloud = clamp(cloud + (rnd() - 0.5) * 0.02 * dt, 0.35, 1);
       const sun = h > 6 && h < 18 ? Math.sin(Math.PI * (h - 6) / 12) : 0;
-      S.lux = Math.round(sun * 12000 * cloud + (st.led / 100) * 900 + rnd() * 20);
+      S.anh_sang = Math.round(Math.min(100, sun * 95 * cloud + rnd() * 2));   // quang trở đặt ngoài vùng LED
       const tAmb = 26.5 + 6.5 * Math.max(0, Math.sin(Math.PI * (h - 8) / 12));
       const cool = st.quat / 100 * 2.2 + (st.hut ? 0.8 : 0);
       S.t_cn = r1(S.t_cn + ((tAmb - cool) - S.t_cn) * 0.02 * dt + (rnd() - 0.5) * 0.05);
       S.h_cn = Math.round(clamp(S.h_cn + ((85 - (S.t_cn - 24) * 3) - S.h_cn) * 0.01 * dt + (rnd() - 0.5) * 0.4, 40, 95));
       // oxy hòa tan: sục khí đẩy về ~7.8, không sục giảm dần về ~2.5 (tăng tốc cho trưng bày)
       S.do = r2(clamp(S.do + (st.suc ? (7.8 - S.do) * 0.03 : (2.5 - S.do) * 0.004) * dt + (rnd() - 0.5) * 0.02, 0, 12));
-      // bể tưới: hết nước sau ~4 phút bơm, "người chăm" đổ đầy sau 60 s
-      if (st.bom) tankUse += dt;
-      if (tankUse > 240) S.lv_tt = 0;
-      if (!S.lv_tt) { tankLowFor += dt; if (tankLowFor > 60) { S.lv_tt = 1; tankUse = 0; tankLowFor = 0; } }
-      // bể cá: thỉnh thoảng thấp (rò / bay hơi), châm lại sau 45 s
-      if (S.lv_ts && rnd() < 0.0004 * dt) S.lv_ts = 0;
-      if (!S.lv_ts) { fishLowFor += dt; if (fishLowFor > 45) { S.lv_ts = 1; fishLowFor = 0; } }
+      // bể tưới (tấm mực nước, %): mỗi giây bơm hạ ~0,33 %, cạn thì "người chăm" đổ đầy sau 60 s
+      if (st.bom) S.muc_tt = Math.max(5, S.muc_tt - 0.33 * dt);
+      if (S.muc_tt < cfg.muc_thap) { tankLowFor += dt; if (tankLowFor > 60) { S.muc_tt = 95; tankLowFor = 0; } }
+      S.muc_tt = Math.round(S.muc_tt * 10) / 10;
+      // bể cá: thỉnh thoảng tụt (rò / bay hơi), châm lại sau 45 s
+      if (S.muc_ts >= cfg.muc_thap && rnd() < 0.0004 * dt) S.muc_ts = 15;
+      if (S.muc_ts < cfg.muc_thap) { fishLowFor += dt; if (fishLowFor > 45) { S.muc_ts = 85; fishLowFor = 0; } }
+      S.muc_ts = Math.round(clamp(S.muc_ts + (rnd() - 0.5) * 0.4, 0, 100) * 10) / 10;
+      S.lv_tt = S.muc_tt >= cfg.muc_thap ? 1 : 0; S.lv_ts = S.muc_ts >= cfg.muc_thap ? 1 : 0;
       // năng lượng: pin mặt trời 30 W
       S.pv_w = r1(sun * 30 * cloud);
       const load = (st.bom ? 4.2 : 0) + st.led * 0.12 + st.quat * 0.03 + (st.hut ? 2.4 : 0) + (st.suc ? 3 : 0) + (st.den_bao ? 3 : 0) + 2.5;
@@ -1628,8 +1631,7 @@ dialog::backdrop{background:#000a}
       if (st.auto.tt) {
         st.bom = inWindowList(cfg.tuoi_gio, nowMin + sec / 60, cfg.tuoi_giay / 60);
         const on = nowMin >= hm(cfg.led_tu) && nowMin < hm(cfg.led_den);
-        const sunLux = Math.max(0, S.lux - st.led / 100 * 900);
-        st.led = on && sunLux < cfg.lux_muc ? Math.max(cfg.led_min, Math.round((cfg.lux_muc - sunLux) / cfg.lux_muc * 100)) : 0;
+        st.led = on && S.anh_sang < cfg.as_muc ? Math.max(cfg.led_min, Math.round((cfg.as_muc - S.anh_sang) / cfg.as_muc * 100)) : 0;
       } else st.bom = manualBom;
       st.khoa_bom = !S.lv_tt;
       if (st.khoa_bom) st.bom = false;                 // luôn chặn, cả khi chỉnh tay
@@ -1810,7 +1812,7 @@ dialog::backdrop{background:#000a}
       box(TT, frameM, 0.4, 2, 0.4, TX - 20, 20.5, z, false); box(TT, frameM, 0.4, 2, 0.4, TX + 20, 20.5, z, false);
     });
     const ledLight = new T.PointLight(0xff4fe0, 0, 70, 1.8); ledLight.position.set(TX, 17, TZ); TT.add(ledLight);
-    // cảm biến ánh sáng (BH1750) trên cột
+    // cảm biến ánh sáng (quang trở) trên cột
     cyl(TT, frameM, 0.4, 12, TX + 24, 6, TZ + 18); box(TT, mat(0x2b5fb8), 3, 1.2, 2.4, TX + 24, 12.6, TZ + 18);
     // bể tưới + phao + bơm 7V + ống tưới
     const tankX = -22, tankZ = 12;
@@ -2013,8 +2015,8 @@ dialog::backdrop{background:#000a}
     let screenDirty = true;
     function update(d) {
       D = d || D; const t = D.tele || {}, s = D.state || {};
-      target.tank = t.lv_tt === 0 ? 0.12 : 0.72;
-      target.pond = t.lv_ts === 0 ? 0.5 : 0.85;
+      target.tank = typeof t.muc_tt === 'number' ? Math.max(0.05, t.muc_tt / 100 * 0.85) : (t.lv_tt === 0 ? 0.12 : 0.72);
+      target.pond = typeof t.muc_ts === 'number' ? Math.max(0.3, 0.3 + t.muc_ts / 100 * 0.6) : (t.lv_ts === 0 ? 0.5 : 0.85);
       ledBars.forEach(b => { b.material.emissiveIntensity = (s.led || 0) / 100 * 2.2; });
       ledLight.intensity = (s.led || 0) / 100 * 2.4;
       drops.visible = !!s.bom; pump.material.emissive = new T.Color(s.bom ? 0x0b3a88 : 0x000000);
@@ -2030,8 +2032,8 @@ dialog::backdrop{background:#000a}
       battLvl.scale.x = Math.max(0.3, 10 * lvl); battLvl.position.x = NX + 30 - 5 + battLvl.scale.x / 2;
       battLvl.material.color.set(lvl > 0.5 ? 0x3ccf8e : lvl > 0.25 ? 0xf5a33b : 0xf2546a);
       gwLed.material.color.set(D.gw && D.gw.online ? 0x3ccf8e : 0xf2546a);
-      // ánh sáng ban ngày theo lux đo được
-      const day = Math.max(0, Math.min(1, (t.lux || 0) / 6000));
+      // ánh sáng ban ngày theo quang trở (%)
+      const day = Math.max(0, Math.min(1, (t.anh_sang || 0) / 60));
       sun.intensity = 0.25 + day * 1.0; hemi.intensity = 0.38 + day * 0.3;
       sun.color.setHSL(0.1, 0.5, 0.65 + day * 0.25);
       // số gà ngoài sân
@@ -2066,7 +2068,7 @@ dialog::backdrop{background:#000a}
       g.fillStyle = '#06131d'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#47d6a0'; g.font = '600 26px sans-serif'; g.fillText('NNTM · KIM ĐỒNG', 20, 40);
       g.fillStyle = '#8ba5b7'; g.font = '20px sans-serif'; g.fillText(new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }), 400, 40);
-      const rows = [['Ánh sáng', (t.lux ?? '–') + ' lx', '#3cc46a'], ['Chuồng gà', (t.t_cn ?? '–') + ' °C', '#f08a32'], ['Gà trong chuồng', `${t.ga_trong ?? '–'}/${(D.cfg || {}).ga_tong ?? '–'}`, '#f08a32'], ['Oxy hòa tan', (t.do ?? '–') + ' mg/L', '#3d9bf0'], ['Ắc quy', (t.bat_v ?? '–') + ' V', '#f2c14e']];
+      const rows = [['Ánh sáng', (t.anh_sang ?? '–') + ' %', '#3cc46a'], ['Chuồng gà', (t.t_cn ?? '–') + ' °C', '#f08a32'], ['Gà trong chuồng', `${t.ga_trong ?? '–'}/${(D.cfg || {}).ga_tong ?? '–'}`, '#f08a32'], ['Oxy hòa tan', (t.do ?? '–') + ' mg/L', '#3d9bf0'], ['Ắc quy', (t.bat_v ?? '–') + ' V', '#f2c14e']];
       rows.forEach(([a, b, c], i) => { const y = 88 + i * 42; g.fillStyle = c; g.fillRect(20, y - 20, 6, 26); g.fillStyle = '#c9d8e2'; g.font = '22px sans-serif'; g.fillText(a, 38, y); g.fillStyle = '#ffffff'; g.font = '600 24px monospace'; g.textAlign = 'right'; g.fillText(b, 490, y); g.textAlign = 'left'; });
       if (s.den_bao) { g.fillStyle = '#f2546a'; g.fillRect(0, h - 10, w, 10); }
       screenC.tex.needsUpdate = true;
@@ -2160,7 +2162,9 @@ dialog::backdrop{background:#000a}
     chart: { n: 'Biểu đồ', c: '#8fd3ff' }, log: { n: 'Nhật ký', c: '#8ba5b7' }
   };
   const METRICS = {
-    lux: { n: 'Ánh sáng khu trồng', u: 'lx', z: 'tt', d: 0, line: c => c.lux_muc, lineN: 'ngưỡng bật LED' },
+    anh_sang: { n: 'Ánh sáng khu trồng', u: '%', z: 'tt', d: 0, line: c => c.as_muc, lineN: 'ngưỡng bật LED' },
+    muc_tt: { n: 'Mực nước bể tưới', u: '%', z: 'tt', d: 0, line: c => c.muc_thap, lineN: 'thấp – khoá bơm' },
+    muc_ts: { n: 'Mực nước bể cá', u: '%', z: 'ts', d: 0, line: c => c.muc_thap, lineN: 'thấp – báo động' },
     t_cn: { n: 'Nhiệt độ chuồng gà', u: '°C', z: 'cn', d: 1, line: c => c.quat_t0, lineN: 'quạt bắt đầu chạy' },
     h_cn: { n: 'Độ ẩm chuồng gà', u: '%', z: 'cn', d: 0 },
     ga_trong: { n: 'Gà trong chuồng', u: 'con', z: 'cn', d: 0, line: c => c.ga_tong, lineN: 'tổng đàn' },
@@ -2168,7 +2172,7 @@ dialog::backdrop{background:#000a}
     pv_w: { n: 'Công suất pin mặt trời', u: 'W', z: 'nl', d: 1 },
     bat_v: { n: 'Điện áp ắc quy', u: 'V', z: 'nl', d: 2 }
   };
-  const KPI = ['lux', 't_cn', 'ga_trong', 'do', 'pv_w', 'bat_v'];
+  const KPI = ['anh_sang', 't_cn', 'ga_trong', 'do', 'pv_w', 'bat_v'];
   const D = { tele: {}, state: { auto: {} }, cfg: {}, gw: {}, hist: [], log: [], alerts: [], today: { vao: 0, ra: 0 }, live: false, pinNeeded: false };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = (v, d = 1) => (typeof v === 'number' && isFinite(v)) ? v.toFixed(d).replace('.', ',') : '–';
@@ -2211,8 +2215,8 @@ dialog::backdrop{background:#000a}
   $('#p-tt').innerHTML = `
     <div class="zh" style="--c:${Z.tt.c}"><h2>Trồng trọt</h2><span class="sp"></span>${autoSw('tt')}</div>
     <div class="mets">
-      <div class="met"><div class="l">Ánh sáng (BH1750)</div><div class="v" data-b="lux"></div><div class="s" data-b="lux_s"></div></div>
-      <div class="met"><div class="l">Bể tưới (phao)</div><div class="v" data-b="lv_tt"></div><div class="s" data-b="lv_tt_s"></div></div>
+      <div class="met"><div class="l">Ánh sáng (quang trở)</div><div class="v" data-b="lux"></div><div class="s" data-b="lux_s"></div></div>
+      <div class="met"><div class="l">Bể tưới (tấm mực nước)</div><div class="v" data-b="lv_tt"></div><div class="s" data-b="lv_tt_s"></div></div>
     </div>
     <div class="card" style="margin-top:10px;--c:${Z.tt.c}"><h3>Điều khiển</h3>
       <div class="row"><div class="nm">Máy bơm tưới 7V<small data-b="bom_s">RLY1</small></div><span class="val" data-b="bom"></span>${sw('data-dev="bom"', Z.tt.c)}</div>
@@ -2237,19 +2241,18 @@ dialog::backdrop{background:#000a}
   $('#p-ts').innerHTML = `
     <div class="zh" style="--c:${Z.ts.c}"><h2>Thủy sản</h2><span class="sp"></span>${autoSw('ts')}</div>
     <div class="mets">
-      <div class="met wide"><div class="l">Oxy hòa tan (DFRobot DO)</div><div class="v" data-b="do"></div><div data-b="do_bar"></div></div>
-      <div class="met wide"><div class="l">Mực nước bể cá (phao)</div><div class="v" data-b="lv_ts"></div></div>
+      <div class="met wide"><div class="l">Oxy hòa tan · <span style="color:var(--warn)">số mô phỏng</span></div><div class="v" data-b="do"></div><div data-b="do_bar"></div></div>
+      <div class="met wide"><div class="l">Mực nước bể cá (tấm mực nước)</div><div class="v" data-b="lv_ts"></div></div>
     </div>
     <div class="card" style="margin-top:10px;--c:${Z.ts.c}"><h3>Điều khiển</h3>
       <div class="row"><div class="nm">Máy sục khí<small>RLY3</small></div><span class="val" data-b="suc"></span>${sw('data-dev="suc"', Z.ts.c)}</div>
-      <div class="row"><div class="nm">Đầu đo oxy<small>Hiệu chuẩn 1 điểm trong không khí (1 lần/tháng)</small></div><button class="btn" data-cmd="cal_do">Hiệu chuẩn</button></div>
     </div>
     <div class="card"><h3>Lịch tự động <button class="btn" data-open-cfg style="padding:2px 8px;font-size:11.5px">Sửa</button></h3><div class="sched" data-b="sch_ts"></div></div>`;
   $('#p-nl').innerHTML = `
     <div class="zh" style="--c:${Z.nl.c}"><h2>Năng lượng</h2></div>
     <div class="mets">
       <div class="met"><div class="l">Pin mặt trời</div><div class="v" data-b="pv_w"></div><div class="s" data-b="pv_s"></div></div>
-      <div class="met"><div class="l">Ắc quy 12V</div><div class="v" data-b="bat_v"></div><div class="s" data-b="bat_a"></div></div>
+      <div class="met"><div class="l">Ắc quy 12V · <span style="color:var(--warn)">mô phỏng</span></div><div class="v" data-b="bat_v"></div><div class="s" data-b="bat_a"></div></div>
     </div>
     <div class="zh" style="--c:${Z.dk.c};margin-top:16px"><h2>Trạm điều khiển</h2></div>
     <div class="card" style="--c:${Z.dk.c}">
@@ -2265,7 +2268,7 @@ dialog::backdrop{background:#000a}
   $('#kpis').innerHTML = KPI.map(k => `<button class="kpi" data-m="${k}" style="--c:${Z[METRICS[k].z].c}"><span class="l">${METRICS[k].n}</span><span class="v" data-b="k_${k}"></span><canvas width="140" height="52"></canvas></button>`).join('');
   $('#kpis').addEventListener('click', e => { const b = e.target.closest('.kpi'); if (b) { metric = b.dataset.m; showTab('chart'); } });
   $('#p-tong').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) select(b.dataset.go); });
-  let metric = 'lux';
+  let metric = 'anh_sang';
   $('#mtabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { metric = b.dataset.m; drawChart(); } });
   $('#bAlerts').onclick = () => { select('tong'); };
 
@@ -2274,17 +2277,17 @@ dialog::backdrop{background:#000a}
   const zoneMode = z => st().auto && st().auto[z] === false ? '<span class="chip m">CHỈNH TAY</span>' : '<span class="chip a">TỰ ĐỘNG</span>';
   const B = {
     mode_tt: () => zoneMode('tt'), mode_cn: () => zoneMode('cn'), mode_ts: () => zoneMode('ts'), mode_nl: () => '',
-    sum_tt: () => `<span>Ánh sáng</span>${num(te().lux, 0)} lx <span>LED</span>${st().led ?? 0}% <span>Bơm</span>${onoff(st().bom)} <span>Bể</span>${te().lv_tt === 0 ? '<b class="warn">CẠN</b>' : 'đủ'}`,
+    sum_tt: () => `<span>Ánh sáng</span>${num(te().anh_sang, 0)}% <span>LED</span>${st().led ?? 0}% <span>Bơm</span>${onoff(st().bom)} <span>Bể</span>${te().lv_tt === 0 ? '<b class="warn">CẠN</b>' : 'đủ'}`,
     sum_cn: () => `<span>Gà</span>${te().ga_trong ?? '–'}/${cf().ga_tong ?? '–'} <span>Nhiệt</span>${num(te().t_cn)} °C <span>Quạt</span>${st().quat ?? 0}% <span>Hút</span>${onoff(st().hut)}`,
     sum_ts: () => `<span>Oxy</span>${num(te().do, 2)} mg/L <span>Sục</span>${onoff(st().suc)} <span>Mực nước</span>${te().lv_ts === 0 ? '<b class="crit">THẤP</b>' : 'đủ'}`,
     sum_nl: () => `<span>Pin MT</span>${num(te().pv_w)} W <span>Ắc quy</span>${num(te().bat_v, 2)} V <span>Đèn báo</span>${onoff(st().den_bao)}`,
     al_n: () => D.alerts.length ? `<span class="crit">${D.alerts.length}</span>` : '',
     alerts: () => D.alerts.length ? D.alerts.map(a => `<div class="al ${a.lvl}"><i></i><div>${esc(a.msg)}<div style="font-size:11.5px;color:var(--dim)">từ ${hhmm(a.since)}</div></div></div>`).join('') : '<div class="empty">Không có cảnh báo – mọi khu hoạt động bình thường.</div>',
     gwinfo: () => { const g = D.gw || {}; return `${g.online ? '<span class="ok">● Trực tuyến</span>' : '<span class="crit">● Mất kết nối</span>'} · <span style="font-family:var(--f-mono)">${esc(g.id || '–')}</span><br>Firmware: ${esc(g.info?.fw || '–')} · IP: ${esc(g.info?.ip || '–')}<br>Chạy liên tục: ${up(te().up)} · Wi-Fi: ${te().rssi ?? '–'} dBm${D.live ? '' : '<br><span class="warn">Đang chạy DEMO: dữ liệu mô phỏng theo đúng luật của gateway.</span>'}`; },
-    lux: () => `${num(te().lux, 0)}<small>lx</small>`,
-    lux_s: () => `LED bù khi < ${cf().lux_muc ?? '–'} lx (${cf().led_tu}–${cf().led_den})`,
-    lv_tt: () => te().lv_tt === 0 ? '<span class="warn">CẠN</span>' : '<span class="ok">ĐỦ NƯỚC</span>',
-    lv_tt_s: () => te().lv_tt === 0 ? 'Bơm bị khoá chống chạy khô' : 'Phao DI7',
+    lux: () => `${num(te().anh_sang, 0)}<small>%</small>`,
+    lux_s: () => `LED bù khi < ${cf().as_muc ?? '–'}% (${cf().led_tu}–${cf().led_den})`,
+    lv_tt: () => `<span class="${te().lv_tt === 0 ? 'warn' : 'ok'}">${num(te().muc_tt, 0)}</span><small>%</small>`,
+    lv_tt_s: () => te().lv_tt === 0 ? '<span class="warn">CẠN – bơm bị khoá</span>' : `Thấp khi < ${cf().muc_thap ?? 20}%`,
     bom: () => onoff(st().bom), bom_s: () => st().khoa_bom ? '<span class="warn">RLY1 · KHOÁ – bể cạn</span>' : 'RLY1 · nguồn 7V qua LM2596',
     led: () => `${st().led ?? 0}%`,
     ga: () => `${te().ga_trong ?? '–'}<small>/ ${cf().ga_tong ?? '–'} con</small>`,
@@ -2294,16 +2297,17 @@ dialog::backdrop{background:#000a}
     quat: () => `${st().quat ?? 0}%`, hut: () => onoff(st().hut),
     an_s: () => st().an ? '<span class="ok">ĐANG MỞ CỬA MÁNG</span>' : `Servo MG90S · ${(cf().an_gio || []).join(' · ')}`,
     do: () => { const v = te().do; return `<span class="${v < 3 ? 'crit' : v < (cf().do_bat || 4) ? 'warn' : 'ok'}">${num(v, 2)}</span><small>mg/L</small>`; },
-    do_bar: () => { const v = te().do || 0, mx = 10; return `<div class="bar" style="--c:${v < 3 ? 'var(--crit)' : v < (cf().do_bat || 4) ? 'var(--warn)' : 'var(--ts)'}"><i style="width:${Math.min(100, v / mx * 100)}%"></i><span class="mk" style="left:${(cf().do_bat || 4) / mx * 100}%"></span><span class="mk" style="left:${(cf().do_tat || 6) / mx * 100}%"></span></div><div class="s" style="margin-top:4px">Bật sục &lt; ${cf().do_bat} mg/L · tắt &gt; ${cf().do_tat} mg/L · cá cần ≥ 5 mg/L</div>`; },
-    lv_ts: () => te().lv_ts === 0 ? '<span class="crit">THẤP – cần châm nước</span>' : '<span class="ok">ĐỦ NƯỚC</span>',
+    do_bar: () => { const v = te().do || 0, mx = 10; return `<div class="bar" style="--c:${v < 3 ? 'var(--crit)' : v < (cf().do_bat || 4) ? 'var(--warn)' : 'var(--ts)'}"><i style="width:${Math.min(100, v / mx * 100)}%"></i><span class="mk" style="left:${(cf().do_bat || 4) / mx * 100}%"></span><span class="mk" style="left:${(cf().do_tat || 6) / mx * 100}%"></span></div><div class="s" style="margin-top:4px">Bật sục &lt; ${cf().do_bat} mg/L · tắt &gt; ${cf().do_tat} mg/L · cá cần ≥ 5 mg/L · số mô phỏng theo máy sục khí (không gắn đầu đo)</div>`; },
+    lv_ts: () => te().lv_ts === 0 ? `<span class="crit">${num(te().muc_ts, 0)}% – cần châm nước</span>` : `<span class="ok">${num(te().muc_ts, 0)}</span><small>%</small>`,
     suc: () => onoff(st().suc),
     pv_w: () => `${num(te().pv_w)}<small>W</small>`,
-    pv_s: () => (!D.live || D.gw.source === 'demo' || D.gw.info?.sensors?.pv === 'mo_phong') ? 'Số mô phỏng theo giờ (chưa nối tấm pin)' : '',
+    pv_s: () => 'Số mô phỏng theo giờ (chưa nối tấm pin)',
     bat_v: () => `${num(te().bat_v, 2)}<small>V</small>`,
+    bat_s: () => 'Số mô phỏng',
     bat_a: () => { const a = te().bat_a; return typeof a === 'number' ? (a >= 0 ? `<span class="ok">Đang sạc ${num(a, 2)} A</span>` : `Đang xả ${num(-a, 2)} A`) : ''; },
     den_bao: () => st().den_bao ? '<span class="crit">ĐANG XOAY</span>' : onoff(false), coi: () => onoff(st().coi),
     net: () => `Gateway → ${D.live ? 'Pi 5 / server' : 'mô phỏng'} · ${D.gw.online ? '<span class="ok">trực tuyến</span>' : '<span class="crit">mất kết nối</span>'}<br>Cập nhật cảm biến mỗi 5 giây · luật tự động chạy ngay trên gateway (kể cả khi mất mạng)`,
-    sch_tt: () => `<div>Tưới: <b>${(cf().tuoi_gio || []).join(' · ')}</b> mỗi lần <b>${cf().tuoi_giay}s</b> · khoá khi bể cạn</div><div>LED: <b>${cf().led_tu}–${cf().led_den}</b> khi ánh sáng &lt; <b>${cf().lux_muc} lx</b> (tối thiểu ${cf().led_min}%)</div>`,
+    sch_tt: () => `<div>Tưới: <b>${(cf().tuoi_gio || []).join(' · ')}</b> mỗi lần <b>${cf().tuoi_giay}s</b> · khoá khi bể &lt; ${cf().muc_thap}%</div><div>LED: <b>${cf().led_tu}–${cf().led_den}</b> khi ánh sáng &lt; <b>${cf().as_muc}%</b> (tối thiểu ${cf().led_min}%)</div>`,
     sch_cn: () => `<div>Quạt: <b>${cf().quat_t0}→${cf().quat_t1} °C</b> = 40→100%</div><div>Hút khí: ≥ <b>${cf().hut_t} °C</b> hoặc <b>${cf().hut_phut} phút</b> đầu mỗi giờ</div><div>Cho ăn: <b>${(cf().an_gio || []).join(' · ')}</b> (mở ${cf().an_giay}s)</div><div>Kiểm đàn: <b>${cf().ga_kiem}</b> phải đủ <b>${cf().ga_tong}</b> con</div>`,
     sch_ts: () => `<div>Sục khí: oxy &lt; <b>${cf().do_bat}</b> bật, &gt; <b>${cf().do_tat} mg/L</b> tắt</div><div>Chạy nền: <b>${cf().suc_phut} phút</b> đầu mỗi giờ</div>`
   };
@@ -2336,7 +2340,7 @@ dialog::backdrop{background:#000a}
       twin.update(D);
       const al = new Set(D.alerts.map(a => a.code));
       const tg = {
-        tt: [`☀ ${num(te().lux, 0)} lx · LED ${st().led ?? 0}%`, `Bơm ${st().bom ? 'BẬT' : 'tắt'} · bể ${te().lv_tt === 0 ? 'CẠN' : 'đủ'}`, al.has('lv_tt')],
+        tt: [`☀ ${num(te().anh_sang, 0)}% · LED ${st().led ?? 0}%`, `Bơm ${st().bom ? 'BẬT' : 'tắt'} · bể ${te().lv_tt === 0 ? 'CẠN' : 'đủ'}`, al.has('lv_tt')],
         cn: [`Gà ${te().ga_trong ?? '–'}/${cf().ga_tong ?? '–'} trong chuồng`, `${num(te().t_cn)} °C · quạt ${st().quat ?? 0}%`, al.has('ga') || al.has('t_cn')],
         ts: [`O₂ ${num(te().do, 2)} mg/L`, `Sục khí ${st().suc ? 'BẬT' : 'tắt'} · nước ${te().lv_ts === 0 ? 'THẤP' : 'đủ'}`, al.has('do') || al.has('lv_ts')],
         nl: [`☀ ${num(te().pv_w)} W`, `Ắc quy ${num(te().bat_v, 2)} V`, al.has('bat')],
@@ -2441,7 +2445,7 @@ dialog::backdrop{background:#000a}
 
   // ---- hộp thoại ngưỡng & lịch
   const CFG_FIELDS = [
-    ['Trồng trọt', [['tuoi_gio', 'Giờ tưới (cách nhau dấu phẩy)', 'times', 'full'], ['tuoi_giay', 'Mỗi lần tưới (giây)', 'n'], ['lux_muc', 'Bật LED khi ánh sáng dưới (lx)', 'n'], ['led_tu', 'LED được bật từ', 't'], ['led_den', 'đến', 't'], ['led_min', 'Độ sáng LED tối thiểu (%)', 'n']]],
+    ['Trồng trọt', [['tuoi_gio', 'Giờ tưới (cách nhau dấu phẩy)', 'times', 'full'], ['tuoi_giay', 'Mỗi lần tưới (giây)', 'n'], ['as_muc', 'Bật LED khi ánh sáng dưới (%)', 'n'], ['muc_thap', 'Mực nước thấp khi dưới (%)', 'n'], ['led_tu', 'LED được bật từ', 't'], ['led_den', 'đến', 't'], ['led_min', 'Độ sáng LED tối thiểu (%)', 'n']]],
     ['Chăn nuôi', [['quat_t0', 'Quạt bắt đầu chạy (°C)', 'n'], ['quat_t1', 'Quạt chạy 100% (°C)', 'n'], ['hut_t', 'Bật hút khí từ (°C)', 'n'], ['hut_phut', 'Hút khí đầu mỗi giờ (phút)', 'n'], ['an_gio', 'Giờ cho ăn', 'times', 'full'], ['an_giay', 'Mở máng mỗi lần (giây)', 'n'], ['ga_tong', 'Tổng đàn (con)', 'n'], ['ga_kiem', 'Giờ kiểm đủ gà trong chuồng', 't']]],
     ['Thủy sản', [['do_bat', 'Bật sục khí khi oxy dưới (mg/L)', 'n'], ['do_tat', 'Tắt sục khí khi oxy trên (mg/L)', 'n'], ['suc_phut', 'Sục khí đầu mỗi giờ (phút)', 'n']]]
   ];
@@ -2501,7 +2505,7 @@ dialog::backdrop{background:#000a}
     D.live = false; D.cfg = JSON.parse(JSON.stringify(S.DEFAULT_CFG));
     D.gw = { id: 'nntm-demo', online: true, info: { fw: 'mô phỏng', ip: '–' } };
     // 24 h lịch sử giả lập bằng chính bộ mô phỏng (bước 10 s, đồng hồ giả)
-    const HK = ['lux', 't_cn', 'h_cn', 'do', 'bat_v', 'pv_w', 'ga_trong'];
+    const HK = ['anh_sang', 'muc_tt', 'muc_ts', 't_cn', 'h_cn', 'do', 'bat_v', 'pv_w', 'ga_trong'];
     let fake = Date.now() - 864e5; const pre = S.createSim({ cfg: D.cfg, now: () => new Date(fake), random: Math.random });
     let acc = null;
     for (let i = 0; i < 8640; i++) {

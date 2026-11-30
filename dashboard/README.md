@@ -7,7 +7,7 @@ Kiến trúc giống KimDong IOC: gateway ESP32 ⇄ MQTT ⇄ server Node ⇄ Soc
 |---|---|---|
 | Trồng trọt | nhà kính, 3 luống cây, LED trồng cây sáng theo %, bể tưới có mực nước + phao, bơm 7V, giọt nước khi tưới | bơm tưới (khoá khi bể cạn), độ sáng LED, tự động/tay |
 | Chăn nuôi | chuồng gà, cửa có **2 tia IR** (đổi màu khi bị che), gà đi vào/ra đúng chiều theo sự kiện, quạt quay theo %, tua bin hút khí, máng ăn mở cửa khi cho ăn | quạt, hút khí, cho ăn ngay, đặt lại số gà, tự động/tay |
-| Thủy sản | bể kính, cá bơi (chậm lại khi thiếu oxy), màu nước theo oxy, bọt khí khi sục, phao mực nước, đầu đo DO | máy sục khí, tự động/tay |
+| Thủy sản | bể kính, cá bơi (chậm lại khi thiếu oxy), màu nước theo oxy (mô phỏng), bọt khí khi sục, mực nước theo % | máy sục khí, tự động/tay |
 | Năng lượng · Trạm | pin mặt trời sáng theo công suất, ắc quy có vạch dung lượng, màn hình trạm hiện số liệu thật, đèn xoay khi có sự cố | còi hú, **TẮT TỔNG** |
 
 Thêm: 6 ô số liệu nhanh, biểu đồ 24 giờ (tải CSV), nhật ký, cảnh báo, hộp **Ngưỡng & lịch** (gửi thẳng xuống gateway), PIN cho máy khác trong mạng.
@@ -54,7 +54,7 @@ Gateway không cần biết VPS; mất Internet thì Pi và gateway vẫn chạy
 |---|---|---|---|
 | `{p}/dev/{id}/status` | gw → | `online` / `offline` (LWT) | 1 / retain |
 | `{p}/dev/{id}/info` | gw → | `{fw, ip, mac, profile:"nntm"}` | 0 / retain |
-| `{p}/dev/{id}/tele` | gw → | `{lux, t_cn, h_cn, do, lv_tt, lv_ts, ir_a, ir_b, ga_trong, ga_vao, ga_ra, bat_v, bat_a, pv_w, rssi, up}` mỗi 5 s | 0 |
+| `{p}/dev/{id}/tele` | gw → | `{anh_sang (%), t_cn, h_cn, do*, muc_tt (%), muc_ts (%), lv_tt, lv_ts, ir_a, ir_b, ga_trong, ga_vao, ga_ra, bat_v*, bat_a*, pv_w*, rssi, up}` mỗi 5 s (* = số mô phỏng) | 0 |
 | `{p}/dev/{id}/state` | gw → | `{bom, led, quat, hut, an, suc, den_bao, coi, khoa_bom, auto:{tt,cn,ts}}` khi đổi | **1** / retain |
 | `{p}/dev/{id}/evt` | gw → | `{type:"ir", dir}` khi chuỗi tia bắt đầu, `{type:"ga", dir:"vao"/"ra", trong}` khi đếm xong | 1 |
 | `{p}/dev/{id}/ack` | gw → | `{id, ok, err?, state}` – **kèm state sau lệnh** | 1 |

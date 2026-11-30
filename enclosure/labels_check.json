@@ -1,9 +1,21 @@
 [
  {
   "vach": "F",
-  "nhan": "DP",
+  "nhan": "SÁNG",
   "co_chu": 2.0,
-  "rong_mm": 4.2
+  "rong_mm": 8.5
+ },
+ {
+  "vach": "F",
+  "nhan": "BỂ TT",
+  "co_chu": 2.0,
+  "rong_mm": 8.5
+ },
+ {
+  "vach": "F",
+  "nhan": "BỂ CÁ",
+  "co_chu": 2.0,
+  "rong_mm": 8.9
  },
  {
   "vach": "F",
@@ -19,27 +31,15 @@
  },
  {
   "vach": "F",
-  "nhan": "OXY",
-  "co_chu": 2.0,
-  "rong_mm": 6.2
- },
- {
-  "vach": "F",
   "nhan": "DP",
   "co_chu": 2.0,
   "rong_mm": 4.2
  },
  {
   "vach": "F",
-  "nhan": "DP",
-  "co_chu": 2.0,
-  "rong_mm": 4.2
- },
- {
-  "vach": "F",
-  "nhan": "DP",
-  "co_chu": 2.0,
-  "rong_mm": 4.2
+  "nhan": "NHIỆT ẨM",
+  "co_chu": 1.5,
+  "rong_mm": 11.1
  },
  {
   "vach": "F",

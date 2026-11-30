@@ -18,7 +18,7 @@
   8.5
  ],
  "hardware": "KD-GW-HW-v1.2",
- "status": "đã duyệt (cập nhật danh sách thiết bị 30/11/2026)",
+ "status": "đã duyệt (bản giá rẻ cho học sinh 30/11/2026)",
  "dashboard_name": "NNTM Dashboard (đặt tên sau)",
  "relay_modules": 1,
  "zones": {
@@ -31,44 +31,44 @@
  "network": {
   "LAN": "Switch/router → Raspberry Pi 5 (edge, chạy dashboard + màn hình 7\" ở trạm điều khiển) → VPS",
   "camera": "Không dùng camera đếm gà (đếm bằng 2 tia IR). Cổng camera của nền tảng vẫn để trống cho mục đích khác",
-  "power": "Pin mặt trời 12V 30W → bộ sạc 10A → ắc quy 12V 7Ah → cầu chì → jack 12V gateway + nguồn 12V cho tải qua relay; nhánh 7V cho bơm tưới qua module hạ áp LM2596"
+  "power": "Adapter 12V 5A → jack 12V gateway (cầu chì) + nguồn 12V cho tải qua relay; nhánh 7V cho bơm tưới qua module hạ áp LM2596. Pin mặt trời và ắc quy chỉ có trên mô hình, số liệu là mô phỏng"
  },
  "ports": [
   {
    "port": "AI1",
-   "zone": "",
-   "label": "DP",
-   "device": "Trống (dự phòng)",
-   "power": "",
-   "unit": "",
-   "note": ""
+   "zone": "TT",
+   "label": "SÁNG",
+   "device": "Quang trở (LDR) – AO",
+   "power": "3V3",
+   "unit": "%",
+   "note": "Giá rẻ ~8k; 0 % = tối, 100 % = sáng; đặt trên nóc nhà kính, tránh ánh LED"
   },
   {
    "port": "AI2",
-   "zone": "",
-   "label": "DP",
-   "device": "Trống (dự phòng)",
-   "power": "",
-   "unit": "",
-   "note": ""
+   "zone": "TT",
+   "label": "BỂ TT",
+   "device": "Tấm mực nước – bể tưới",
+   "power": "3V3",
+   "unit": "%",
+   "note": "Giá rẻ ~8k; dựng đứng trong bể, < 20 % = cạn → khoá bơm"
   },
   {
    "port": "AI3",
+   "zone": "TS",
+   "label": "BỂ CÁ",
+   "device": "Tấm mực nước – bể cá",
+   "power": "3V3",
+   "unit": "%",
+   "note": "< 20 % = thấp → đèn báo"
+  },
+  {
+   "port": "AI4",
    "zone": "",
    "label": "DP",
    "device": "Trống (dự phòng)",
    "power": "",
    "unit": "",
    "note": ""
-  },
-  {
-   "port": "AI4",
-   "zone": "TS",
-   "label": "OXY",
-   "device": "DFRobot Gravity DO – oxy hòa tan (analog)",
-   "power": "3V3",
-   "unit": "mg/L",
-   "note": "Đầu dò màng; hiệu chuẩn 1 điểm trong không khí bão hòa; bù nhiệt bằng nhiệt độ nước mặc định 28 °C"
   },
   {
    "port": "AI5",
@@ -90,12 +90,12 @@
   },
   {
    "port": "OW",
-   "zone": "",
-   "label": "DP",
-   "device": "Trống (dự phòng)",
-   "power": "",
-   "unit": "",
-   "note": ""
+   "zone": "CN",
+   "label": "NHIỆT ẨM",
+   "device": "DHT11 nhiệt + ẩm chuồng gà",
+   "power": "3V3",
+   "unit": "°C / %",
+   "note": "Giá rẻ ~25k; DATA vào DQ (đã có điện trở kéo lên 4.7k trên mạch)"
   },
   {
    "port": "LOAD",
@@ -146,37 +146,37 @@
    "port": "DI5",
    "zone": "CN",
    "label": "5",
-   "device": "Cảm biến IR thu-phát (break-beam) A – phía NGOÀI cửa chuồng",
-   "power": "5V (rail)",
+   "device": "Module hồng ngoại vật cản FC-51 A – phía NGOÀI cửa chuồng",
+   "power": "3V3",
    "unit": "",
-   "note": "Ngõ ra NPN cực thu hở; tia cách tia B 4–5 cm"
+   "note": "Giá rẻ ~8k; vặn biến trở để chỉ bắt vật trong lối cửa (~5 cm); có vật = 0"
   },
   {
    "port": "DI6",
    "zone": "CN",
    "label": "6",
-   "device": "Cảm biến IR thu-phát (break-beam) B – phía TRONG cửa chuồng",
-   "power": "5V (rail)",
+   "device": "Module hồng ngoại vật cản FC-51 B – phía TRONG cửa chuồng",
+   "power": "3V3",
    "unit": "",
-   "note": "A→B = gà vào, B→A = gà ra; không dùng camera"
+   "note": "A rồi B = gà vào, B rồi A = gà ra; không dùng camera"
   },
   {
    "port": "DI7",
-   "zone": "TT",
-   "label": "7",
-   "device": "Phao mực nước bể tưới – THẤP",
+   "zone": "",
+   "label": "DP",
+   "device": "Trống (dự phòng)",
    "power": "",
    "unit": "",
-   "note": "Phao từ tiếp điểm khô; THẤP = khóa bơm (chống chạy khô)"
+   "note": ""
   },
   {
    "port": "DI8",
-   "zone": "TS",
-   "label": "8",
-   "device": "Phao mực nước bể cá – THẤP",
+   "zone": "",
+   "label": "DP",
+   "device": "Trống (dự phòng)",
    "power": "",
    "unit": "",
-   "note": "Phao từ tiếp điểm khô; THẤP = báo động"
+   "note": ""
   },
   {
    "port": "DI-F",
@@ -218,7 +218,7 @@
    "port": "SERVO",
    "zone": "CN",
    "label": "MÁNG ĂN",
-   "device": "Servo MG90S mở cửa máng ăn tự động",
+   "device": "Servo SG90 mở cửa máng ăn tự động",
    "power": "5V",
    "unit": "",
    "note": "Mở theo giờ cho ăn"
@@ -226,11 +226,11 @@
   {
    "port": "I2C",
    "zone": "",
-   "label": "I2C",
-   "device": "Hub I2C: BH1750 ánh sáng khu trồng trọt (0x23), SHT31 nhiệt độ/độ ẩm chuồng gà (0x45), INA226 trạm năng lượng (0x40)",
-   "power": "3V3",
+   "label": "DP",
+   "device": "Trống (dự phòng)",
+   "power": "",
    "unit": "",
-   "note": "Dây I2C ≤ 1.5 m"
+   "note": ""
   },
   {
    "port": "RLY1",
@@ -311,13 +311,13 @@
    "zone": "TT",
    "when": "giờ tưới 06:00, 11:00, 16:00 (mỗi lần 60 s) hoặc nút DI1",
    "do": "RLY1 BẬT",
-   "block": "DI7 phao THẤP → không bật / tắt ngay + cảnh báo"
+   "block": "mực bể tưới < 20 % → không bật / tắt ngay + cảnh báo"
   },
   {
    "id": "TT-led",
    "zone": "TT",
-   "when": "06:00–18:00 và lux < 2000",
-   "do": "PWR2 = (2000−lux)/2000 × 100 %, tối thiểu 20 %; ngoài giờ tắt"
+   "when": "06:00–18:00 và ánh sáng < 40 %",
+   "do": "PWR2 = (40−ánh sáng)/40 × 100 %, tối thiểu 20 %; ngoài giờ tắt"
   },
   {
    "id": "CN-quat",
@@ -346,13 +346,13 @@
   {
    "id": "TS-suc",
    "zone": "TS",
-   "when": "DO < 4 mg/L (tắt khi > 6) hoặc 15 phút mỗi giờ, nút DI3",
+   "when": "oxy (mô phỏng) < 4 mg/L (tắt khi > 6) hoặc 15 phút mỗi giờ, nút DI3",
    "do": "RLY3 BẬT"
   },
   {
    "id": "TS-muc",
    "zone": "TS",
-   "when": "DI8 phao THẤP",
+   "when": "mực bể cá < 20 %",
    "do": "cảnh báo RLY7 đèn báo + dashboard"
   },
   {
@@ -361,5 +361,10 @@
    "when": "DI4 nút tổng",
    "do": "tắt toàn bộ tải; RLY8 còi chỉ dùng cho cảnh báo khẩn"
   }
- ]
+ ],
+ "simulated": {
+  "do": "Oxy hòa tan: số mô phỏng theo máy sục khí (không mua đầu đo ~3–4 triệu)",
+  "pv_w": "Công suất pin mặt trời: số mô phỏng theo giờ",
+  "bat_v": "Ắc quy: số mô phỏng (không dùng INA226)"
+ }
 }

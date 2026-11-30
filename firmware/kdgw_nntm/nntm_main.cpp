@@ -9,25 +9,16 @@
 #include <Preferences.h>
 #include <ArduinoJson.h>
 #include <Adafruit_MCP23X17.h>
-#include <Adafruit_SHT31.h>
-#include <BH1750.h>
-#include <INA226.h>
+#include <DHT.h>
 #include <ESP32Servo.h>
 #include <sys/time.h>
 #include <math.h>
 #include "mqtt_client.h"
-#if __has_include(<DallasTemperature.h>)
-  #include <OneWire.h>
-  #include <DallasTemperature.h>
-  #define HAVE_DS18B20 1
-#else
-  #define HAVE_DS18B20 0
-#endif
 
 // ============================================================ cấu hình (lưu NVS)
 struct Cfg {
   uint16_t tuoi[6]; uint8_t nTuoi; uint16_t tuoi_giay;
-  uint16_t led_tu, led_den; float lux_muc; uint8_t led_min;
+  uint16_t led_tu, led_den; float as_muc; uint8_t led_min; float muc_thap;
   float quat_t0, quat_t1, hut_t; uint8_t hut_phut;
   uint16_t an[6]; uint8_t nAn; uint8_t an_giay;
   uint16_t ga_tong; uint16_t ga_kiem;
@@ -37,19 +28,14 @@ struct Cfg {
 Preferences prefs;
 char mqHost[64] = "", mqUser[33] = MQTT_USER_DEF, mqPass[65] = "", mqPrefix[17] = TOPIC_PREFIX_DEF;
 uint16_t mqPort = MQTT_PORT_DEF;
-bool irBlockedLow = IR_BLOCKED_LOW_DEF, phaoLowClosed = PHAO_LOW_CLOSED_DEF;
-float doCalMv = DO_CAL_MV_DEF, doCalT = DO_CAL_T_DEF;
+bool irBlockedLow = IR_BLOCKED_LOW_DEF, ldrDarkHigh = LDR_DARK_HIGH_DEF;
+float mucFullMv[2] = { MUC_FULL_MV_DEF, MUC_FULL_MV_DEF };
 char devId[24], tBase[64];
 
 // ============================================================ phần cứng
 Adafruit_MCP23X17 mcp; bool mcpOk = false;
-Adafruit_SHT31 sht; bool shtOk = false;
-BH1750 bh(ADDR_BH1750); bool bhOk = false;
-INA226 inaBat(ADDR_INA_BAT), inaPv(ADDR_INA_PV); bool inaBatOk = false, inaPvOk = false;
+DHT dht(PIN_DHT, DHT11); bool dhtOk = false;
 Servo feeder;
-#if HAVE_DS18B20
-OneWire ow(PIN_OW); DallasTemperature ds(&ow); bool dsOk = false;
-#endif
 
 // ============================================================ trạng thái
 struct State {
@@ -61,8 +47,9 @@ static bool stEq(const State &a, const State &b) {
   return a.bom == b.bom && a.hut == b.hut && a.an == b.an && a.suc == b.suc && a.den_bao == b.den_bao && a.coi == b.coi && a.khoa_bom == b.khoa_bom &&
          a.led == b.led && a.quat == b.quat && a.autoTT == b.autoTT && a.autoCN == b.autoCN && a.autoTS == b.autoTS;
 }
-float lux = NAN, luxSm = NAN, tCn = NAN, hCn = NAN, doMg = NAN, doMv = NAN, tWater = NAN, batV = NAN, batA = NAN, pvW = NAN;
-bool lvTT = true, lvTS = true;            // true = đủ nước
+float anhSang = NAN, tCn = NAN, hCn = NAN, mucTT = NAN, mucTS = NAN;
+float doMg = 6.5f, batV = 12.8f, batA = 0, pvW = NAN;   // số mô phỏng
+bool lvTT = true, lvTS = true;            // true = đủ nước (mực >= muc_thap)
 bool irA = false, irB = false;
 int gaTrong = 0; uint32_t gaVao = 0, gaRa = 0;
 bool manualBom = false; uint32_t manualBomAt = 0, bomBoostUntil = 0, sucBoostUntil = 0, feedUntil = 0;
@@ -90,7 +77,7 @@ static void beep(int msDur) { ledcWriteTone(PIN_BUZ, 2700); delay(msDur); ledcWr
 // ============================================================ cấu hình: mặc định / JSON / NVS
 void cfgDefaults() {
   const char *tg[] = {"06:00", "11:00", "16:00"}; cfg.nTuoi = 3; for (int i = 0; i < 3; i++) cfg.tuoi[i] = hmToMin(tg[i]);
-  cfg.tuoi_giay = 60; cfg.led_tu = hmToMin("06:00"); cfg.led_den = hmToMin("18:00"); cfg.lux_muc = 2000; cfg.led_min = 20;
+  cfg.tuoi_giay = 60; cfg.led_tu = hmToMin("06:00"); cfg.led_den = hmToMin("18:00"); cfg.as_muc = 40; cfg.led_min = 20; cfg.muc_thap = 20;
   cfg.quat_t0 = 28; cfg.quat_t1 = 34; cfg.hut_t = 32; cfg.hut_phut = 5;
   const char *ag[] = {"07:00", "11:00", "17:00"}; cfg.nAn = 3; for (int i = 0; i < 3; i++) cfg.an[i] = hmToMin(ag[i]);
   cfg.an_giay = 3; cfg.ga_tong = 10; cfg.ga_kiem = hmToMin("19:00");
@@ -107,7 +94,7 @@ void cfgApply(JsonObjectConst c) {
   if (c["led_den"].is<const char *>()) cfg.led_den = hmToMin(c["led_den"]);
   if (c["ga_kiem"].is<const char *>()) cfg.ga_kiem = hmToMin(c["ga_kiem"]);
 #define NUM(k, lo, hi) if (c[#k].is<float>()) cfg.k = constrain(c[#k].as<float>(), lo, hi);
-  NUM(tuoi_giay, 5, 1800) NUM(lux_muc, 0, 60000) NUM(led_min, 0, 100) NUM(quat_t0, 10, 45) NUM(quat_t1, 11, 50)
+  NUM(tuoi_giay, 5, 1800) NUM(as_muc, 0, 100) NUM(muc_thap, 0, 100) NUM(led_min, 0, 100) NUM(quat_t0, 10, 45) NUM(quat_t1, 11, 50)
   NUM(hut_t, 10, 50) NUM(hut_phut, 0, 59) NUM(an_giay, 1, 30) NUM(ga_tong, 1, GA_MAX) NUM(do_bat, 0, 15) NUM(do_tat, 0, 20) NUM(suc_phut, 0, 59)
 #undef NUM
   if (cfg.quat_t1 <= cfg.quat_t0) cfg.quat_t1 = cfg.quat_t0 + 1;
@@ -117,7 +104,7 @@ void cfgToJson(JsonObject o) {
   char b[8];
   JsonArray a = o["tuoi_gio"].to<JsonArray>(); for (int i = 0; i < cfg.nTuoi; i++) { minToHm(cfg.tuoi[i], b); a.add(b); }
   o["tuoi_giay"] = cfg.tuoi_giay; minToHm(cfg.led_tu, b); o["led_tu"] = b; minToHm(cfg.led_den, b); o["led_den"] = b;
-  o["lux_muc"] = cfg.lux_muc; o["led_min"] = cfg.led_min; o["quat_t0"] = cfg.quat_t0; o["quat_t1"] = cfg.quat_t1;
+  o["as_muc"] = cfg.as_muc; o["muc_thap"] = cfg.muc_thap; o["led_min"] = cfg.led_min; o["quat_t0"] = cfg.quat_t0; o["quat_t1"] = cfg.quat_t1;
   o["hut_t"] = cfg.hut_t; o["hut_phut"] = cfg.hut_phut;
   JsonArray g = o["an_gio"].to<JsonArray>(); for (int i = 0; i < cfg.nAn; i++) { minToHm(cfg.an[i], b); g.add(b); }
   o["an_giay"] = cfg.an_giay; o["ga_tong"] = cfg.ga_tong; minToHm(cfg.ga_kiem, b); o["ga_kiem"] = b;
@@ -135,8 +122,8 @@ void loadAll() {
   if (!mqUser[0]) strcpy(mqUser, MQTT_USER_DEF);
   if (!mqPrefix[0]) strcpy(mqPrefix, TOPIC_PREFIX_DEF);
   mqPort = prefs.getUShort("port", MQTT_PORT_DEF);
-  irBlockedLow = prefs.getBool("irlow", IR_BLOCKED_LOW_DEF); phaoLowClosed = prefs.getBool("phaolow", PHAO_LOW_CLOSED_DEF);
-  doCalMv = prefs.getFloat("docalmv", DO_CAL_MV_DEF); doCalT = prefs.getFloat("docalt", DO_CAL_T_DEF);
+  irBlockedLow = prefs.getBool("irlow", IR_BLOCKED_LOW_DEF); ldrDarkHigh = prefs.getBool("ldrdark", LDR_DARK_HIGH_DEF);
+  mucFullMv[0] = prefs.getFloat("mucfull0", MUC_FULL_MV_DEF); mucFullMv[1] = prefs.getFloat("mucfull1", MUC_FULL_MV_DEF);
   gaTrong = prefs.getInt("gatrong", cfg.ga_tong);
   uint8_t m = prefs.getUChar("auto", 7); st.autoTT = m & 1; st.autoCN = m & 2; st.autoTS = m & 4;
 }
@@ -159,28 +146,26 @@ void applyOutputs() {
   } else if (feeder.attached() && after(servoIdleAt)) { feeder.detach(); servoIdleAt = 0; }
 }
 
-// ============================================================ cảm biến
-static const uint16_t DO_TABLE[41] = { 14460, 14220, 13820, 13440, 13090, 12740, 12420, 12110, 11810, 11530, 11260, 11010, 10770, 10530, 10300,
-  10080, 9860, 9660, 9460, 9270, 9080, 8900, 8730, 8570, 8410, 8250, 8110, 7960, 7820, 7690, 7560, 7430, 7300, 7180, 7070, 6950, 6840, 6730, 6630, 6530, 6410 };
-float readDoMv() { uint32_t s = 0; for (int i = 0; i < 16; i++) s += analogReadMilliVolts(PIN_AI_DO); return s / 16.0f; }
+// ============================================================ cảm biến (bản giá rẻ) + số mô phỏng
+float readMv(int pin) { uint32_t sum = 0; for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(pin); return sum / 16.0f; }
+float mucPct(int pin, int k) { float mv = readMv(pin); return constrain(mv / mucFullMv[k] * 100.0f, 0.0f, 100.0f); }
 
 void readSensors() {
-  if (bhOk) { float v = bh.readLightLevel(); if (v >= 0) { lux = v; luxSm = isnan(luxSm) ? v : luxSm + (v - luxSm) * 0.1f; } }
-  if (shtOk) { float t = sht.readTemperature(), h = sht.readHumidity(); if (!isnan(t)) tCn = t; if (!isnan(h)) hCn = h; }
-#if HAVE_DS18B20
-  if (dsOk) { float t = ds.getTempCByIndex(0); if (t > -50 && t < 80) tWater = t; ds.requestTemperatures(); }
-#endif
-  float tw = isnan(tWater) ? WATER_T_DEF : tWater;
-  doMv = readDoMv();
-  if (doMv < DO_MIN_MV) doMg = NAN;
-  else {
-    int ti = constrain((int)lroundf(tw), 0, 40);
-    float vSat = doCalMv + 35.0f * (tw - doCalT);
-    doMg = vSat > 50 ? doMv * DO_TABLE[ti] / vSat / 1000.0f : NAN;
-  }
-  if (inaBatOk) { batV = inaBat.getBusVoltage(); batA = inaBat.getCurrent(); }
-#if PV_SIM
-  // công suất pin mặt trời mô phỏng: đường sin 6h–18h × hệ số mây đi ngẫu nhiên chậm (giống dashboard DEMO)
+  static uint32_t lastDht = 0;
+  // ánh sáng: % từ module quang trở (lọc nhẹ cho LED khỏi nháy)
+  float mv = readMv(PIN_AI_LDR), pct = constrain(mv / 3300.0f * 100.0f, 0.0f, 100.0f);
+  if (ldrDarkHigh) pct = 100 - pct;
+  anhSang = isnan(anhSang) ? pct : anhSang + (pct - anhSang) * 0.2f;
+  // mực nước: tấm cảm biến, % theo điện áp lúc ngập đầy (trễ 3 % để không bật/tắt liên tục quanh ngưỡng)
+  float m1 = mucPct(PIN_AI_MTT, 0), m2 = mucPct(PIN_AI_MTS, 1);
+  mucTT = isnan(mucTT) ? m1 : mucTT + (m1 - mucTT) * 0.3f; mucTS = isnan(mucTS) ? m2 : mucTS + (m2 - mucTS) * 0.3f;
+  bool tt = lvTT ? mucTT >= cfg.muc_thap : mucTT >= cfg.muc_thap + 3, ts = lvTS ? mucTS >= cfg.muc_thap : mucTS >= cfg.muc_thap + 3;
+  if (tt != lvTT || ts != lvTS) { lvTT = tt; lvTS = ts; teleNow = true; stateDirty = true; }
+  // DHT11: tối đa 1 lần / 2 s
+  if (ms() - lastDht >= 2000) { lastDht = ms(); float t = dht.readTemperature(), h = dht.readHumidity(); if (!isnan(t)) { tCn = t; dhtOk = true; } if (!isnan(h)) hCn = h; }
+  // ---- số mô phỏng: oxy, pin mặt trời, ắc quy (dt = 1 s)
+  doMg += st.suc ? (7.8f - doMg) * DO_SIM_UP : (2.5f - doMg) * DO_SIM_DOWN;
+  doMg = constrain(doMg + random(-10, 11) / 1000.0f, 0.0f, 12.0f);
   static float cloud = 0.8f;
   cloud = constrain(cloud + (random(-100, 101) / 100.0f) * 0.02f, 0.35f, 1.0f);
   struct tm t; time_t now = time(nullptr); localtime_r(&now, &t);
@@ -188,10 +173,10 @@ void readSensors() {
     float h = t.tm_hour + t.tm_min / 60.0f + t.tm_sec / 3600.0f;
     float sun = (h > 6 && h < 18) ? sinf(PI * (h - 6) / 12) : 0;
     pvW = sun * PV_SIM_MAX_W * cloud;
-  } else pvW = NAN;                                   // chưa có giờ thì chưa báo
-#else
-  if (inaPvOk) pvW = inaPv.getPower();
-#endif
+  } else pvW = NAN;
+  float load = (st.bom ? 4.2f : 0) + st.led * 0.12f + st.quat * 0.03f + (st.hut ? 2.4f : 0) + (st.suc ? 3 : 0) + (st.den_bao ? 3 : 0) + 2.5f;
+  batA = ((isnan(pvW) ? 0 : pvW) - load) / 12.8f;
+  batV = constrain(batV + batA * 0.00012f + (12.85f - batV) * 0.0004f, 11.6f, 13.9f);
 }
 
 // ============================================================ DI: nút, phao, đếm gà
@@ -248,8 +233,6 @@ void pollDI() {
       int n = i + 1; bool low = !(raw & m);
       if (n == DI_IR_A) { irA = irBlockedLow ? low : !low; onGaEdge('A', irA); }
       else if (n == DI_IR_B) { irB = irBlockedLow ? low : !low; onGaEdge('B', irB); }
-      else if (n == DI_PHAO_TT) { lvTT = phaoLowClosed ? !low : low; teleNow = true; stateDirty = true; }
-      else if (n == DI_PHAO_TS) { lvTS = phaoLowClosed ? !low : low; teleNow = true; }
       else if (low && n >= DI_BTN_TT && n <= DI_BTN_TONG) onButton(n);
     }
   }
@@ -277,9 +260,8 @@ void rules() {
   // ---- Trồng trọt
   if (st.autoTT) {
     st.bom = timeValid && inWindow(cfg.tuoi, cfg.nTuoi, nowMin, cfg.tuoi_giay / 60.0f);
-    float sun = isnan(luxSm) ? NAN : max(0.0f, luxSm - st.led / 100.0f * LED_LUX_GAIN);
     bool on = timeValid && nowMin >= cfg.led_tu && nowMin < cfg.led_den;
-    st.led = (on && !isnan(sun) && sun < cfg.lux_muc) ? max((int)cfg.led_min, (int)lroundf((cfg.lux_muc - sun) / cfg.lux_muc * 100)) : 0;
+    st.led = (on && !isnan(anhSang) && anhSang < cfg.as_muc && cfg.as_muc > 0) ? max((int)cfg.led_min, (int)lroundf((cfg.as_muc - anhSang) / cfg.as_muc * 100)) : 0;
   } else {
     if (manualBom && ms() - manualBomAt > PUMP_MANUAL_MAX_S * 1000UL) { manualBom = false; Serial.println("[BOM] bat tay qua 10 phut -> tat"); }
     st.bom = manualBom;
@@ -298,16 +280,13 @@ void rules() {
   st.an = feedUntil && !after(feedUntil); if (feedUntil && after(feedUntil)) feedUntil = 0;
   // ---- Thủy sản
   if (st.autoTS) {
-    if (isnan(doMg)) st.suc = timeValid ? t.tm_min < 30 : true;   // chưa có đầu đo: sục nửa giờ mỗi giờ
-    else {
-      if (doMg < cfg.do_bat) doLow = true; else if (doMg > cfg.do_tat) doLow = false;
-      st.suc = doLow || (timeValid && t.tm_min < cfg.suc_phut);
-    }
+    if (doMg < cfg.do_bat) doLow = true; else if (doMg > cfg.do_tat) doLow = false;
+    st.suc = doLow || (timeValid && t.tm_min < cfg.suc_phut);
   }
   if (sucBoostUntil) { if (after(sucBoostUntil)) sucBoostUntil = 0; else st.suc = true; }
   // ---- đèn báo
   bool missing = timeValid && (t.tm_hour * 60 + t.tm_min) >= cfg.ga_kiem && gaTrong < cfg.ga_tong;
-  st.den_bao = !lvTS || (!isnan(doMg) && doMg < 3) || missing || st.khoa_bom;
+  st.den_bao = !lvTS || doMg < 3 || missing || st.khoa_bom;
   // ---- qua ngày
   if (timeValid && t.tm_yday != lastDay) { if (lastDay >= 0) { gaVao = gaRa = 0; } lastDay = t.tm_yday; }
   lastMinute = t.tm_hour * 60 + t.tm_min;
@@ -332,20 +311,18 @@ void publishState() { JsonDocument d; stateJson(d.to<JsonObject>()); char b[320]
 static void putNum(JsonObject o, const char *k, float v, int dec) { if (!isnan(v)) o[k] = roundf(v * powf(10, dec)) / powf(10, dec); }
 void publishTele() {
   JsonDocument d; JsonObject o = d.to<JsonObject>();
-  putNum(o, "lux", lux, 0); putNum(o, "t_cn", tCn, 1); putNum(o, "h_cn", hCn, 0); putNum(o, "do", doMg, 2);
+  putNum(o, "anh_sang", anhSang, 0); putNum(o, "t_cn", tCn, 1); putNum(o, "h_cn", hCn, 0); putNum(o, "do", doMg, 2);
+  putNum(o, "muc_tt", mucTT, 0); putNum(o, "muc_ts", mucTS, 0);
   o["lv_tt"] = lvTT ? 1 : 0; o["lv_ts"] = lvTS ? 1 : 0; o["ir_a"] = irA ? 1 : 0; o["ir_b"] = irB ? 1 : 0;
   o["ga_trong"] = gaTrong; o["ga_vao"] = gaVao; o["ga_ra"] = gaRa;
-  putNum(o, "bat_v", batV, 2); putNum(o, "bat_a", batA, 2); putNum(o, "pv_w", pvW, 1); putNum(o, "t_nuoc", tWater, 1);
-  o["do_mv"] = (int)doMv; if (wifiUp && !ethUp) o["rssi"] = WiFi.RSSI(); o["up"] = ms() / 1000; o["heap"] = ESP.getFreeHeap();
+  putNum(o, "bat_v", batV, 2); putNum(o, "bat_a", batA, 2); putNum(o, "pv_w", pvW, 1);
+  if (wifiUp && !ethUp) o["rssi"] = WiFi.RSSI(); o["up"] = ms() / 1000; o["heap"] = ESP.getFreeHeap();
   char b[512]; serializeJson(d, b, sizeof b); pub("tele", b, 0, false);
 }
 void publishInfo() {
   JsonDocument d; d["fw"] = FW_VERSION; d["profile"] = "nntm"; d["mac"] = ETH.macAddress();
   d["ip"] = ethUp ? ETH.localIP().toString() : WiFi.localIP().toString(); d["net"] = ethUp ? "lan" : "wifi";
-  JsonObject s = d["sensors"].to<JsonObject>(); s["mcp"] = mcpOk; s["bh1750"] = bhOk; s["sht31"] = shtOk; s["ina_bat"] = inaBatOk; s["ina_pv"] = inaPvOk; s["pv"] = PV_SIM ? "mo_phong" : (inaPvOk ? "ina226" : "khong");
-#if HAVE_DS18B20
-  s["ds18b20"] = dsOk;
-#endif
+  JsonObject s = d["sensors"].to<JsonObject>(); s["mcp"] = mcpOk; s["dht11"] = dhtOk; s["mo_phong"] = "do,pv_w,bat_v,bat_a";
   char b[400]; serializeJson(d, b, sizeof b); pub("info", b, 0, true);
 }
 
@@ -413,10 +390,7 @@ void handleCmd(const char *raw) {
       struct timeval tv = { (time_t)ts, 0 }; settimeofday(&tv, nullptr);
       char tzs[16]; snprintf(tzs, sizeof tzs, "UTC%+d:%02d", -tz / 60, abs(tz) % 60); setenv("TZ", tzs, 1); tzset();
     } else err = "ts";
-  } else if (!strcmp(cmd, "cal_do")) {
-    float mv = readDoMv();
-    if (mv < DO_MIN_MV) err = "Chưa cắm đầu dò oxy (AI4)";
-    else { doCalMv = mv; doCalT = isnan(tWater) ? WATER_T_DEF : tWater; prefs.putFloat("docalmv", doCalMv); prefs.putFloat("docalt", doCalT); Serial.printf("[DO] hieu chuan %.0f mV @ %.1f C\n", doCalMv, doCalT); }
+  } else if (!strcmp(cmd, "cal_do")) { err = "Bản giá rẻ: oxy là số mô phỏng, không có đầu đo";
   } else if (!strcmp(cmd, "identify")) { beep(150); delay(100); beep(150); }
   else if (!strcmp(cmd, "reboot")) { ack(id, true, nullptr); delay(300); ESP.restart(); }
   else err = "lệnh lạ";
@@ -470,10 +444,11 @@ void serialCli() {
     if (c != '\n' && c != '\r') { if (line.length() < 120) line += c; continue; }
     line.trim(); if (!line.length()) continue;
     String a = line; line = "";
-    if (a == "help") Serial.println("info | set host/port/user/pass/prefix <v> | set ir_inv 0/1 | set phao_inv 0/1 | portal | di | relay <1-8> <0/1> | reboot");
-    else if (a == "info") Serial.printf("%s id=%s mqtt=%s:%u %s lan=%d wifi=%d time=%d | lux=%.0f t=%.1f do=%.2f(%.0fmV) bat=%.2fV ga=%d/%d irA=%d irB=%d lvTT=%d lvTS=%d\n",
-      FW_VERSION, devId, mqHost, mqPort, mqUp ? "OK" : "--", ethUp, wifiUp, timeValid, lux, tCn, doMg, doMv, batV, gaTrong, cfg.ga_tong, irA, irB, lvTT, lvTS);
+    if (a == "help") Serial.println("info | set host/port/user/pass/prefix <v> | set ir_inv 0/1 | set ldr_inv 0/1 | cal muc_tt | cal muc_ts (luc be DAY) | portal | di | relay <1-8> <0/1> | reboot");
+    else if (a == "info") Serial.printf("%s id=%s mqtt=%s:%u %s lan=%d wifi=%d time=%d | sang=%.0f%% (%.0fmV) t=%.1f h=%.0f mucTT=%.0f%% (%.0fmV) mucTS=%.0f%% (%.0fmV) do*=%.2f ga=%d/%d irA=%d irB=%d\n",
+      FW_VERSION, devId, mqHost, mqPort, mqUp ? "OK" : "--", ethUp, wifiUp, timeValid, anhSang, readMv(PIN_AI_LDR), tCn, hCn, mucTT, readMv(PIN_AI_MTT), mucTS, readMv(PIN_AI_MTS), doMg, gaTrong, cfg.ga_tong, irA, irB);
     else if (a == "portal") openPortal();
+    else if (a == "cal muc_tt" || a == "cal muc_ts") { int k = a.endsWith("tt") ? 0 : 1; float mv = readMv(k ? PIN_AI_MTS : PIN_AI_MTT); if (mv < 100) { Serial.println("tam chua ngap nuoc?"); continue; } mucFullMv[k] = mv; prefs.putFloat(k ? "mucfull1" : "mucfull0", mv); Serial.printf("da luu: day = %.0f mV\n", mv); }
     else if (a == "reboot") ESP.restart();
     else if (a == "di") Serial.printf("DI1..8 (0=noi GND): %d %d %d %d %d %d %d %d\n", diStable & 1, (diStable >> 1) & 1, (diStable >> 2) & 1, (diStable >> 3) & 1, (diStable >> 4) & 1, (diStable >> 5) & 1, (diStable >> 6) & 1, (diStable >> 7) & 1);
     else if (a.startsWith("relay ")) { int n = a.substring(6).toInt(), v = a.substring(a.lastIndexOf(' ') + 1).toInt(); if (mcpOk && n >= 1 && n <= 8) { mcp.digitalWrite(n - 1, v); Serial.printf("RLY%d=%d (luat se ghi de sau 1 s)\n", n, v); } }
@@ -485,7 +460,7 @@ void serialCli() {
       else if (k == "pass") { strlcpy(mqPass, v.c_str(), sizeof mqPass); prefs.putString("pass", mqPass); }
       else if (k == "prefix") { strlcpy(mqPrefix, v.c_str(), sizeof mqPrefix); prefs.putString("prefix", mqPrefix); }
       else if (k == "ir_inv") { irBlockedLow = v.toInt() == 0; prefs.putBool("irlow", irBlockedLow); }
-      else if (k == "phao_inv") { phaoLowClosed = v.toInt() == 0; prefs.putBool("phaolow", phaoLowClosed); }
+      else if (k == "ldr_inv") { ldrDarkHigh = v.toInt() == 0; prefs.putBool("ldrdark", ldrDarkHigh); }
       else { Serial.println("khoa la"); continue; }
       Serial.println("da luu (MQTT: reboot de ap dung)");
     } else Serial.println("? (go help)");
@@ -511,21 +486,12 @@ void setup() {
   mcpOk = mcp.begin_I2C(0x20, &Wire);
   if (mcpOk) { mcp.writeGPIOA(0); for (int i = 0; i < 8; i++) { mcp.pinMode(i, OUTPUT); mcp.pinMode(8 + i, INPUT_PULLUP); } diRaw = diStable = mcp.readGPIOB(); }
   Adafruit_MCP23X17 mcpB; if (mcpB.begin_I2C(0x21, &Wire)) { mcpB.writeGPIOA(0); for (int i = 0; i < 8; i++) mcpB.pinMode(i, OUTPUT); }  // module relay B: giữ tắt
-  bhOk = bh.begin(BH1750::CONTINUOUS_HIGH_RES_MODE, ADDR_BH1750, &Wire);
-  shtOk = sht.begin(ADDR_SHT31);
-  inaBatOk = inaBat.begin(); if (inaBatOk) inaBat.setMaxCurrentShunt(INA_MAX_A, INA_SHUNT_OHM);
-  inaPvOk = inaPv.begin(); if (inaPvOk) inaPv.setMaxCurrentShunt(INA_MAX_A, INA_SHUNT_OHM);
-#if HAVE_DS18B20
-  ds.begin(); dsOk = ds.getDeviceCount() > 0; ds.setWaitForConversion(false); ds.requestTemperatures();
-#endif
-  analogReadResolution(12); analogSetPinAttenuation(PIN_AI_DO, ADC_11db);
-  // trạng thái phao/IR ban đầu
-  if (mcpOk) {
-    auto lowOf = [](int n) { return !(diStable & (1 << (n - 1))); };
-    lvTT = phaoLowClosed ? !lowOf(DI_PHAO_TT) : lowOf(DI_PHAO_TT); lvTS = phaoLowClosed ? !lowOf(DI_PHAO_TS) : lowOf(DI_PHAO_TS);
-    irA = irBlockedLow ? lowOf(DI_IR_A) : !lowOf(DI_IR_A); irB = irBlockedLow ? lowOf(DI_IR_B) : !lowOf(DI_IR_B);
-  }
-  Serial.printf("MCP %d  BH1750 %d  SHT31 %d  INA bat %d pv %d\n", mcpOk, bhOk, shtOk, inaBatOk, inaPvOk);
+  dht.begin();
+  analogReadResolution(12);
+  for (int p : { PIN_AI_LDR, PIN_AI_MTT, PIN_AI_MTS }) analogSetPinAttenuation(p, ADC_11db);
+  if (mcpOk) { irA = irBlockedLow ? !(diStable & (1 << (DI_IR_A - 1))) : !!(diStable & (1 << (DI_IR_A - 1))); irB = irBlockedLow ? !(diStable & (1 << (DI_IR_B - 1))) : !!(diStable & (1 << (DI_IR_B - 1))); }
+  readSensors();
+  Serial.printf("MCP %d  sang %.0f%%  mucTT %.0f%%  mucTS %.0f%%\n", mcpOk, anhSang, mucTT, mucTS);
   if (!mcpOk) Serial.println("!! Khong thay MCP23017 0x20: relay + DI khong chay");
   setenv("TZ", "UTC-7:00", 1); tzset();
   configTzTime("UTC-7:00", "pool.ntp.org", "time.google.com");     // có Internet thì lấy giờ NTP; không có thì server gửi giờ

@@ -5,7 +5,7 @@
 // MQTT ({p} = MQTT_PREFIX, mặc định "nntm"; id gateway = client id, ví dụ nntm-A1B2C3D4E5F6):
 //   {p}/dev/{id}/status  "online" | "offline"             retained, LWT
 //   {p}/dev/{id}/info    {fw, ip, mac, profile}            retained
-//   {p}/dev/{id}/tele    {lux,t_cn,h_cn,do,lv_tt,lv_ts,ir_a,ir_b,ga_trong,ga_vao,ga_ra,bat_v,bat_a,pv_w,rssi,up}   mỗi 5 s
+//   {p}/dev/{id}/tele    {anh_sang%,t_cn,h_cn,do*,muc_tt%,muc_ts%,lv_tt,lv_ts,ir_a,ir_b,ga_trong,ga_vao,ga_ra,bat_v*,bat_a*,pv_w*,rssi,up}   mỗi 5 s  (* = số mô phỏng ở bản giá rẻ)
 //   {p}/dev/{id}/state   {bom,led,quat,hut,an,suc,den_bao,coi,khoa_bom,auto:{tt,cn,ts}}   retained, QoS 1, khi đổi
 //   {p}/dev/{id}/evt     {type:"ga", dir:"vao"|"ra", trong} | {type:"ir", dir}   tức thời, QoS 1 (đếm gà)
 //   {p}/dev/{id}/ack     {id, ok, err?, state}       state = trạng thái sau lệnh (dashboard cập nhật ngay)
@@ -36,7 +36,7 @@ const PREFIX = (env.MQTT_PREFIX || 'nntm').replace(/[^A-Za-z0-9_-]/g, '');
 const STALE_MS = Number(env.STALE_SEC || 30) * 1000;
 const DEMO = env.DEMO === '1';
 const TZ_MIN = -new Date().getTimezoneOffset();               // gateway không có Internet (Wi-Fi Pi) vẫn có giờ đúng
-const HIST_KEYS = ['lux', 't_cn', 'h_cn', 'do', 'bat_v', 'pv_w', 'ga_trong'];
+const HIST_KEYS = ['anh_sang', 'muc_tt', 'muc_ts', 't_cn', 'h_cn', 'do', 'bat_v', 'pv_w', 'ga_trong'];
 const ID_RE = /^[A-Za-z0-9_-]{3,40}$/;
 await fs.mkdir(DATA_DIR, { recursive: true });
 
@@ -53,7 +53,7 @@ function store(name, obj) {
   writing[name] = (writing[name] || Promise.resolve()).then(async () => { await fs.writeFile(f + '.tmp', JSON.stringify(obj)); await fs.rename(f + '.tmp', f); }).catch(e => console.error('save', name, e.message));
 }
 let cfg = Object.assign(JSON.parse(JSON.stringify(DEFAULT_CFG)), await load('config.json', {}));
-let hist = await load('history.json', { min: [] });       // [{ts, lux, t_cn, ...}] trung bình mỗi phút, 24 h
+let hist = await load('history.json', { min: [] });       // [{ts, anh_sang, t_cn, ...}] trung bình mỗi phút, 24 h
 let log = await load('events.json', []);                  // [{ts, lvl, code, msg}] 300 mục gần nhất
 let today = await load('today.json', { day: '', vao: 0, ra: 0 });
 setInterval(() => { store('history.json', hist); store('events.json', log); store('today.json', today); }, 120000).unref();
