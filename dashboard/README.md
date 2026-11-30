@@ -28,6 +28,12 @@ EMBEDDED_BROKER=1 MQTT_PASS=sv GW_PASS=gw CTRL_PIN=1234 node server.js
 node tools/fake-gateway.js --url mqtt://127.0.0.1:1883 --user nntm --pass gw
 ```
 
+## Đếm gà bằng camera (Pi 5)
+
+`vision/ga_counter.py`: đọc luồng ESP32-CAM, tách vật chuyển động (OpenCV), 2 vạch ảo A ngoài / B trong, gửi `{"cmd":"ga","dir"}` xuống gateway qua MQTT.
+Hình có vạch kẻ hiện trong tab Chăn nuôi (server chuyển tiếp `/cam/stream`, `/api/cam`). Bộ cài Pi 5 tự tạo dịch vụ `nntm-vision`; cấu hình `data/vision.json`.
+Chi tiết: `docs/NNTM_mach_bang_truyen.md`.
+
 ## Raspberry Pi 5 (tại mô hình)
 
 ```bash
