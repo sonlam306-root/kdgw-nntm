@@ -5,7 +5,7 @@
 - Khu: Trồng trọt · Chăn nuôi · Thủy sản · Trạm năng lượng · Trạm điều khiển
 - Vỏ hộp: `enclosure/stl/` (nắp khắc "Trường THCS Kim Đồng / Nông nghiệp thông minh")
 - Tài liệu: `docs/` — bảng cổng, sơ đồ đấu nối, kịch bản vận hành (`KICH_BAN_VAN_HANH.md`), mô phỏng 3D
-- Firmware: `firmware/` — giai đoạn tiếp theo (firmware lõi + profile NNTM)
+- Firmware: `firmware/kdgw_nntm/` — firmware KD-GW profile NNTM (LAN/Wi-Fi, MQTT QoS 1, luật chạy tại gateway, đếm gà 2 tia IR); file nạp sẵn trong `build/`
 - Dashboard: `dashboard/` — giám sát + điều khiển + 3D Digital Twin (Pi 5 tại mô hình, đẩy lên VPS); bản xem thử 1 file `dashboard/dist/nntm-dashboard-demo.html`
 
 ## Lấy mã nguồn

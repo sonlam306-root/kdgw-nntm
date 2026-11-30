@@ -13,6 +13,7 @@
 //        {id, dev:"bom"|"hut"|"suc"|"coi", on} | {id, dev:"led"|"quat", val:0..100}
 //        {id, cmd:"auto", zone:"tt"|"cn"|"ts", on} | {id, cmd:"cho_an"} | {id, cmd:"tat_tong"}
 //        {id, cmd:"dat_ga", trong?, tong?} | {id, cmd:"cfg", cfg:{...}}   (cfg gửi lại mỗi khi gateway online)
+//        {id, cmd:"time", ts, tz} (đặt giờ khi online + mỗi giờ) | {id, cmd:"cal_do"} (hiệu chuẩn DO trong không khí)
 import express from 'express';
 import http from 'node:http';
 import { Server as IOServer } from 'socket.io';
@@ -34,6 +35,7 @@ const DATA_DIR = path.resolve(__dirname, env.DATA_DIR || './data');
 const PREFIX = (env.MQTT_PREFIX || 'nntm').replace(/[^A-Za-z0-9_-]/g, '');
 const STALE_MS = Number(env.STALE_SEC || 30) * 1000;
 const DEMO = env.DEMO === '1';
+const TZ_MIN = -new Date().getTimezoneOffset();               // gateway không có Internet (Wi-Fi Pi) vẫn có giờ đúng
 const HIST_KEYS = ['lux', 't_cn', 'h_cn', 'do', 'bat_v', 'pv_w', 'ga_trong'];
 const ID_RE = /^[A-Za-z0-9_-]{3,40}$/;
 await fs.mkdir(DATA_DIR, { recursive: true });
@@ -68,10 +70,10 @@ let acc = null;                                           // cộng dồn trong 
 function addHist(t) {
   const m = Math.floor(Date.now() / 60000) * 60000;
   if (!acc || acc.ts !== m) {
-    if (acc && acc.n) { const row = { ts: acc.ts }; for (const k of HIST_KEYS) row[k] = +(acc[k] / acc.n).toFixed(2); hist.min.push(row); hist.min = hist.min.filter(r => r.ts > Date.now() - 864e5); io.emit('hist', row); }
-    acc = { ts: m, n: 0 }; for (const k of HIST_KEYS) acc[k] = 0;
+    if (acc) { const row = { ts: acc.ts }; let any = false; for (const k of HIST_KEYS) if (acc.n[k]) { row[k] = +(acc.s[k] / acc.n[k]).toFixed(2); any = true; } if (any) { hist.min.push(row); hist.min = hist.min.filter(r => r.ts > Date.now() - 864e5); io.emit('hist', row); } }
+    acc = { ts: m, s: {}, n: {} };
   }
-  if (HIST_KEYS.every(k => typeof t[k] === 'number')) { acc.n++; for (const k of HIST_KEYS) acc[k] += t[k]; }
+  for (const k of HIST_KEYS) if (typeof t[k] === 'number' && isFinite(t[k])) { acc.s[k] = (acc.s[k] || 0) + t[k]; acc.n[k] = (acc.n[k] || 0) + 1; }
 }
 
 // ---------- cảnh báo ----------
@@ -154,7 +156,7 @@ if (DEMO) {
     if (kind === 'status') {
       const on = s === 'online'; if (on === gw.online) return;
       gw.online = on; io.emit('gw', gwPub()); evalAlerts();
-      if (on) sendCmd({ cmd: 'cfg', cfg }).catch(() => {});
+      if (on) { sendCmd({ cmd: 'time', ts: Math.floor(Date.now() / 1000), tz: TZ_MIN }).catch(() => {}); sendCmd({ cmd: 'cfg', cfg }).catch(() => {}); }
       return;
     }
     let j; try { j = JSON.parse(s); } catch { return; }
@@ -171,6 +173,7 @@ if (DEMO) {
     client.publish(`${PREFIX}/dev/${gw.id}/cmd`, JSON.stringify({ id, ...c }), { qos: 1 });
     setTimeout(() => { if (waiting.delete(id)) res({ ok: false, err: 'Gateway không phản hồi' }); }, 5000);
   });
+  setInterval(() => { if (gw.online) sendCmd({ cmd: 'time', ts: Math.floor(Date.now() / 1000), tz: TZ_MIN }).catch(() => {}); }, 3600e3).unref();
   setInterval(() => { if (gw.online && Date.now() - gw.ts > STALE_MS) { gw.online = false; io.emit('gw', gwPub()); evalAlerts(); } }, 5000).unref();
 
   // ---- đẩy lên VPS: chuyển tiếp mọi tin của gateway, nhận lệnh từ VPS
@@ -204,7 +207,7 @@ function cleanCmd(c) {
   if (!c || typeof c !== 'object') return null;
   if (c.dev && DEVS.has(c.dev)) return c.dev === 'led' || c.dev === 'quat' ? { dev: c.dev, val: Math.max(0, Math.min(100, Math.round(+c.val || 0))) } : { dev: c.dev, on: !!c.on };
   if (c.cmd === 'auto' && ['tt', 'cn', 'ts'].includes(c.zone)) return { cmd: 'auto', zone: c.zone, on: !!c.on };
-  if (c.cmd === 'cho_an' || c.cmd === 'tat_tong') return { cmd: c.cmd };
+  if (c.cmd === 'cho_an' || c.cmd === 'tat_tong' || c.cmd === 'cal_do') return { cmd: c.cmd };
   if (c.cmd === 'dat_ga') { const o = { cmd: 'dat_ga' }; if (Number.isInteger(c.trong) && c.trong >= 0 && c.trong <= 500) o.trong = c.trong; if (Number.isInteger(c.tong) && c.tong >= 1 && c.tong <= 500) o.tong = c.tong; return o; }
   if (c.cmd === 'cfg' && c.cfg && typeof c.cfg === 'object') {
     const out = {}, times = v => Array.isArray(v) && v.length <= 6 && v.every(s => /^([01]\d|2[0-3]):[0-5]\d$/.test(s));
@@ -237,7 +240,7 @@ io.on('connection', sock => {
 function describe(c) {
   const n = { bom: 'bơm tưới', hut: 'quạt hút', suc: 'máy sục khí', coi: 'còi hú', led: 'đèn LED', quat: 'quạt chuồng' };
   if (c.dev) return c.val !== undefined ? `${n[c.dev]} ${c.val}%` : `${c.on ? 'bật' : 'tắt'} ${n[c.dev]}`;
-  return { auto: `${c.on ? 'tự động' : 'chỉnh tay'} khu ${({ tt: 'trồng trọt', cn: 'chăn nuôi', ts: 'thủy sản' })[c.zone]}`, cho_an: 'cho gà ăn', tat_tong: 'TẮT TỔNG', dat_ga: 'đặt lại số gà', cfg: 'đổi ngưỡng / lịch' }[c.cmd];
+  return { auto: `${c.on ? 'tự động' : 'chỉnh tay'} khu ${({ tt: 'trồng trọt', cn: 'chăn nuôi', ts: 'thủy sản' })[c.zone]}`, cho_an: 'cho gà ăn', tat_tong: 'TẮT TỔNG', cal_do: 'hiệu chuẩn đầu đo oxy', dat_ga: 'đặt lại số gà', cfg: 'đổi ngưỡng / lịch' }[c.cmd];
 }
 
 server.listen(PORT, HOST, () => console.log(`NNTM Dashboard http://${HOST}:${PORT}  (${DEMO ? 'DEMO' : 'MQTT ' + (env.MQTT_URL || 'mqtt://127.0.0.1:1883')})`));

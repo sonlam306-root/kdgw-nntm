@@ -1675,6 +1675,7 @@ dialog::backdrop{background:#000a}
         if (Number.isInteger(c.tong) && c.tong >= 1 && c.tong <= 500) cfg.ga_tong = c.tong;
       }
       else if (c.cmd === 'cfg') { Object.assign(cfg, c.cfg || {}); }
+      else if (c.cmd === 'time' || c.cmd === 'cal_do') { /* gateway thật: đặt giờ / lưu điểm hiệu chuẩn DO */ }
       else if (c.cmd === 'tat_tong') { Object.assign(st.auto, { tt: false, cn: false, ts: false }); manualBom = false; Object.assign(st, { bom: false, led: 0, quat: 0, hut: false, suc: false, coi: false }); }
       else if (c.dev) {
         const z = zoneOf[c.dev];
@@ -2241,6 +2242,7 @@ dialog::backdrop{background:#000a}
     </div>
     <div class="card" style="margin-top:10px;--c:${Z.ts.c}"><h3>Điều khiển</h3>
       <div class="row"><div class="nm">Máy sục khí<small>RLY3</small></div><span class="val" data-b="suc"></span>${sw('data-dev="suc"', Z.ts.c)}</div>
+      <div class="row"><div class="nm">Đầu đo oxy<small>Hiệu chuẩn 1 điểm trong không khí (1 lần/tháng)</small></div><button class="btn" data-cmd="cal_do">Hiệu chuẩn</button></div>
     </div>
     <div class="card"><h3>Lịch tự động <button class="btn" data-open-cfg style="padding:2px 8px;font-size:11.5px">Sửa</button></h3><div class="sched" data-b="sch_ts"></div></div>`;
   $('#p-nl').innerHTML = `
@@ -2422,6 +2424,7 @@ dialog::backdrop{background:#000a}
     const b = e.target.closest('[data-cmd]'); if (b) {
       const k = b.dataset.cmd;
       if (k === 'tat_tong' && !(await ask('Tắt toàn bộ tải?', '<p class="full" style="color:var(--mut)">Tắt bơm, đèn LED, quạt, hút khí, sục khí, còi và chuyển cả 3 khu sang chỉnh tay. Bật lại tự động bằng công tắc của từng khu.</p>', 'TẮT TỔNG'))) return;
+      if (k === 'cal_do' && !(await ask('Hiệu chuẩn đầu đo oxy', '<p class="full" style="color:var(--mut)">Nhấc đầu dò DO lên khỏi nước, lau khô màng, để trong không khí 1–2 phút cho số ổn định rồi bấm Hiệu chuẩn. Gateway lưu điện áp lúc này làm mốc bão hòa oxy.</p>', 'Hiệu chuẩn'))) return;
       if (k === 'dat_ga') {
         const f = await ask('Đặt lại số gà', `<label>Số gà đang TRONG chuồng<input name="trong" inputmode="numeric" value="${esc(te().ga_trong ?? '')}"></label><label>Tổng đàn<input name="tong" inputmode="numeric" value="${esc(cf().ga_tong ?? '')}"></label>`, 'Lưu');
         if (!f) return;
