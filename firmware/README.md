@@ -11,8 +11,8 @@
 
 ## Nạp firmware
 
-**Nhanh nhất – file có sẵn:** `kdgw_nntm/build/kdgw_nntm-1.0.0-merged.bin` nạp ở địa chỉ `0x0`
-(trình nạp web ESP như https://espressif.github.io/esptool-js/, hoặc `esptool.py --chip esp32 write_flash 0x0 kdgw_nntm-1.0.0-merged.bin`).
+**Nhanh nhất – file có sẵn:** `kdgw_nntm/build/kdgw_nntm-1.0.1-merged.bin` nạp ở địa chỉ `0x0`
+(trình nạp web ESP như https://espressif.github.io/esptool-js/, hoặc `esptool.py --chip esp32 write_flash 0x0 kdgw_nntm-1.0.1-merged.bin`).
 
 **Arduino IDE:** Board *ESP32 Dev Module*, **Partition Scheme: Minimal SPIFFS (1.9MB APP with OTA)** (bản mặc định 1.2 MB không đủ chỗ).
 Thư viện: ArduinoJson 7, Adafruit MCP23017, Adafruit SHT31, BH1750 (Christopher Laws), INA226 (Rob Tillaart), ESP32Servo, WiFiManager (tzapu), OneWire + DallasTemperature.
@@ -41,7 +41,8 @@ Serial 115200 (`help`): `info`, `set host|port|user|pass|prefix <giá trị>`, `
 | SERVO | máng ăn | đóng 0°, mở 90° (`config.h`) |
 | RLY1 / 2 / 3 | bơm tưới 7V / hút khí / sục khí | bơm bật tay tự tắt sau 10 phút |
 | RLY7 / 8 | đèn xoay / còi hú | đèn xoay tự bật khi: bể cá thấp, oxy < 3 mg/L, bể tưới cạn, sau giờ kiểm đàn còn thiếu gà |
-| I2C | BH1750 0x23, SHT31 0x45, INA226 0x40 (ắc quy), INA226 0x41 (pin MT, tuỳ chọn) | thiếu cảm biến nào thì không gửi số đó, luật liên quan tự bỏ qua |
+| Pin mặt trời | **số mô phỏng** (`PV_SIM 1`): sin 6h–18h × mây ngẫu nhiên, đỉnh 30 W | mô hình không nối tấm pin; muốn đo thật: `PV_SIM 0` + INA226 0x41 |
+| I2C | BH1750 0x23, SHT31 0x45, INA226 0x40 (ắc quy) | thiếu cảm biến nào thì không gửi số đó, luật liên quan tự bỏ qua |
 | OW | DS18B20 trong bể cá (tuỳ chọn) | có thì bù nhiệt cho DO, không có thì lấy 28 °C |
 
 Cực tính mặc định: IR **che tia = nối GND** (break-beam / E18-D80NK ngõ NPN), phao **nước thấp = tiếp điểm đóng**.
@@ -50,7 +51,7 @@ Lắp xong mà dashboard báo ngược (ví dụ "bể cạn" khi đầy nước
 ## Kiểm thử trên mô hình
 
 1. `info` ở Serial: MCP/BH1750/SHT31/INA = 1, có IP, `mqtt OK`, `time=1`.
-2. Dashboard chuyển từ DEMO sang **LIVE**, thẻ Gateway hiện `nntm-xxxxxxxxxxxx`, firmware `nntm-1.0.0`.
+2. Dashboard chuyển từ DEMO sang **LIVE**, thẻ Gateway hiện `nntm-xxxxxxxxxxxx`, firmware `nntm-1.0.1`.
 3. Từng khu: bật/tắt trên dashboard → relay kêu đúng kênh; kéo LED/quạt → độ sáng/tốc độ đổi.
 4. Nhấc phao bể tưới → dashboard "CẠN", bơm không bật được, đèn xoay sáng.
 5. Cho vật đi qua cửa chuồng A→B → số gà +1, có thông báo và gà 3D đi vào; B→A → −1; đưa vào rồi rút ra → không đổi.

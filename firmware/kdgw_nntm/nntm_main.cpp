@@ -179,7 +179,19 @@ void readSensors() {
     doMg = vSat > 50 ? doMv * DO_TABLE[ti] / vSat / 1000.0f : NAN;
   }
   if (inaBatOk) { batV = inaBat.getBusVoltage(); batA = inaBat.getCurrent(); }
+#if PV_SIM
+  // công suất pin mặt trời mô phỏng: đường sin 6h–18h × hệ số mây đi ngẫu nhiên chậm (giống dashboard DEMO)
+  static float cloud = 0.8f;
+  cloud = constrain(cloud + (random(-100, 101) / 100.0f) * 0.02f, 0.35f, 1.0f);
+  struct tm t; time_t now = time(nullptr); localtime_r(&now, &t);
+  if (t.tm_year + 1900 >= 2025) {
+    float h = t.tm_hour + t.tm_min / 60.0f + t.tm_sec / 3600.0f;
+    float sun = (h > 6 && h < 18) ? sinf(PI * (h - 6) / 12) : 0;
+    pvW = sun * PV_SIM_MAX_W * cloud;
+  } else pvW = NAN;                                   // chưa có giờ thì chưa báo
+#else
   if (inaPvOk) pvW = inaPv.getPower();
+#endif
 }
 
 // ============================================================ DI: nút, phao, đếm gà
@@ -330,7 +342,7 @@ void publishTele() {
 void publishInfo() {
   JsonDocument d; d["fw"] = FW_VERSION; d["profile"] = "nntm"; d["mac"] = ETH.macAddress();
   d["ip"] = ethUp ? ETH.localIP().toString() : WiFi.localIP().toString(); d["net"] = ethUp ? "lan" : "wifi";
-  JsonObject s = d["sensors"].to<JsonObject>(); s["mcp"] = mcpOk; s["bh1750"] = bhOk; s["sht31"] = shtOk; s["ina_bat"] = inaBatOk; s["ina_pv"] = inaPvOk;
+  JsonObject s = d["sensors"].to<JsonObject>(); s["mcp"] = mcpOk; s["bh1750"] = bhOk; s["sht31"] = shtOk; s["ina_bat"] = inaBatOk; s["ina_pv"] = inaPvOk; s["pv"] = PV_SIM ? "mo_phong" : (inaPvOk ? "ina226" : "khong");
 #if HAVE_DS18B20
   s["ds18b20"] = dsOk;
 #endif

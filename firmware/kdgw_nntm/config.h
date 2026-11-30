@@ -2,7 +2,7 @@
 // Phần cứng đã đóng băng: chân dưới đây lấy đúng HARDWARE.md, KHÔNG sửa trừ khi đổi bản phần cứng.
 #pragma once
 
-#define FW_VERSION        "nntm-1.0.0"
+#define FW_VERSION        "nntm-1.0.1"
 
 // ---- định danh (phải khớp server: MQTT_PREFIX, GW_USER) ----
 #define TOPIC_PREFIX_DEF  "nntm"
@@ -55,6 +55,9 @@
 #define ADDR_SHT31   0x45   // chân ADDR nối VCC
 #define ADDR_INA_BAT 0x40   // INA226 phía ắc quy
 #define ADDR_INA_PV  0x41   // INA226 phía pin mặt trời (tuỳ chọn, A0 nối VCC). Không có → không báo pv_w
+// Pin mặt trời: mô hình không nối tấm pin thật → gateway tự tạo số công suất theo giờ trong ngày (6h–18h, có mây ngẫu nhiên)
+#define PV_SIM        1      // 1 = số mô phỏng; 0 = đo bằng INA226 0x41
+#define PV_SIM_MAX_W  30.0f  // công suất đỉnh lúc 12h (tấm 30 W)
 #define INA_SHUNT_OHM 0.01f // module R010 (8 A). Module R100 thì 0.1 và tối đa 0.8 A
 #define INA_MAX_A     8.0f
 

@@ -97,7 +97,7 @@
   $('#p-nl').innerHTML = `
     <div class="zh" style="--c:${Z.nl.c}"><h2>Năng lượng</h2></div>
     <div class="mets">
-      <div class="met"><div class="l">Pin mặt trời</div><div class="v" data-b="pv_w"></div></div>
+      <div class="met"><div class="l">Pin mặt trời</div><div class="v" data-b="pv_w"></div><div class="s" data-b="pv_s"></div></div>
       <div class="met"><div class="l">Ắc quy 12V</div><div class="v" data-b="bat_v"></div><div class="s" data-b="bat_a"></div></div>
     </div>
     <div class="zh" style="--c:${Z.dk.c};margin-top:16px"><h2>Trạm điều khiển</h2></div>
@@ -147,6 +147,7 @@
     lv_ts: () => te().lv_ts === 0 ? '<span class="crit">THẤP – cần châm nước</span>' : '<span class="ok">ĐỦ NƯỚC</span>',
     suc: () => onoff(st().suc),
     pv_w: () => `${num(te().pv_w)}<small>W</small>`,
+    pv_s: () => (!D.live || D.gw.source === 'demo' || D.gw.info?.sensors?.pv === 'mo_phong') ? 'Số mô phỏng theo giờ (chưa nối tấm pin)' : '',
     bat_v: () => `${num(te().bat_v, 2)}<small>V</small>`,
     bat_a: () => { const a = te().bat_a; return typeof a === 'number' ? (a >= 0 ? `<span class="ok">Đang sạc ${num(a, 2)} A</span>` : `Đang xả ${num(-a, 2)} A`) : ''; },
     den_bao: () => st().den_bao ? '<span class="crit">ĐANG XOAY</span>' : onoff(false), coi: () => onoff(st().coi),
